@@ -1,4 +1,4 @@
-# HANDOFF — M0 + M1 + M2 + M3 complete, **M4 complete** (2026-08-20)
+# HANDOFF — M0 + M1 + M2 + M3 + M4 complete, **M5 Wave A done** (2026-08-20)
 
 Read this first when continuing work. The plan of record is `MergedPlan.md`;
 the tracking doc is `docs/CHECKLIST.md`; the harness gospel is
@@ -580,13 +580,63 @@ plus a procedural drone that starts only after a user gesture) — and there is
 now an automated gate over all of it. The per-item record is in
 `docs/CHECKLIST.md`'s five M4 blocks.
 
-**M5 (Act I authored end to end) is the next milestone, and it needs its own
-plan before it starts** — the same rule M1–M4 each followed. Two things M4 left
-pointing at it, deliberately rather than by omission: no comfort filter fires
-anywhere in the E2E suite because no shipped stage authors a `startling` beat
-(`gentle.test.ts` is what proves what the switches mean until one does), and
-`H`/`M`/`L` are still unconsumed — the camera now exists in front of the engine,
-but nothing teaches them until a stage does.
+**M5 (Act I authored end to end) is in progress, and `docs/M5-PLAN.md` is its
+plan** — written before any of it started, the same rule M1–M4 each followed.
+Four waves: the spine (`curriculum.md`, `story-bible.md`), stage 1 in the editor,
+stages 2–3 with Act I's curriculum row closed, then the first `startling` beat in
+Act I and the E2E test that proves Gentle Mode suppresses it. **Wave A is done as
+of 2026-08-20**; its block in `docs/CHECKLIST.md` has the per-item record.
+
+**Wave A's own three findings, all of which shrink or move later work:**
+
+- **The seven-field proof already existed, so Wave A wrote no new fixture test.**
+  `schema.test.ts`'s *resolves every default* has parsed exactly the seven fields
+  `act1-two-worlds` ships since M2 Wave B, and `gating.test.ts:13` pins
+  absent-means-ungated. Both use inline literals, so growing stage 1 destroys
+  neither — the plan's fact 3 named a risk that does not exist. What *was*
+  missing is the converse: nothing proved the seven are all REQUIRED, so a
+  `.default()` on one of them would have dropped the floor to six silently. One
+  test now covers that, mutation-checked five ways (only that test catches a
+  default on `par`; the older case catches the rest).
+- **`act1-word-power` omits four keys, not two.** Its `teachesKeys` expands to
+  `f t ; , w e W E`, leaving `b`, `B`, **`F` and `T`** undeclared against the
+  curriculum row — all four already in `allowedKeys`, so Wave C's declaration is
+  four specs rather than two. The per-skill measurement is in
+  `docs/curriculum.md`.
+- **The Gentle Mode E2E hole is narrower than M4 stated.** It is not that no
+  shipped stage authors a `startling` beat — `act2-grammar-awakens` has authored
+  one since M2 (`aside-removed`). It is that the E2E suite plays only the three
+  Act I stages, none of which has one, so nothing in the suite is ever
+  suppressed and `gentle.test.ts` remains the only place the filter removes a
+  beat. Wave D's job is unchanged; the reason for it is now stated correctly.
+
+**Three things the plan established against source that change what M5 is**, and
+the first is the one that will bite anyone who skips the plan:
+
+- **M4's E2E suite is hardcoded to Act I's exact numbers** — `shell.ts:167`
+  seeds `bestKeystrokes: 9` and `2`, the specs assert `par 9 — 2 over`,
+  `par 3 — 1 under` and `par 8 — 37 over`, and the asymmetry spec rests on
+  `act1-word-power`'s authored `keystrokes-over: 20`. So editing any Act I par,
+  solution, buffer or budget turns `pnpm test:e2e` red by construction. M5 has
+  no wave that touches content alone; each stage wave carries its spec update
+  and ends with the gate green.
+- **`act1-two-worlds`'s seven-field thinness is a proof** —
+  `CHECKLIST.md:1438` records it as the proof that authoring a stage takes seven
+  fields. The plan added that no test carried it; **Wave A measured that one
+  already did**, and see the finding above for what was actually missing. Growing
+  stage 1 to teach `i o O` is therefore safe on its own.
+- **`docs/stage-schema.md` stays unwritten, and is now closed as decided.**
+  `schema.ts` is the authority and already comments the four rules an author gets
+  wrong (absent-vs-empty `allowedKeys` 402, `teachesKeys ⊆ allowedKeys` 415, the
+  par floor 441, the budget floor 448); a prose mirror is a second authority that
+  goes stale, which is the argument M4 already used for refusing a Zod mirror of
+  `EngineSnapshot`. `docs/curriculum.md`'s last section carries the pointer.
+  `MergedPlan.md` took a dated revision note; `PlanA.md` and
+  `docs/{M2,M4}-PLAN.md` keep their mentions on purpose, as the record of what
+  was true when they were written.
+
+`H`/`M`/`L` are still unconsumed and are explicitly not M5 — the camera exists in
+front of the engine, but teaching them is a stage in a later act.
 
 `pnpm test:e2e` is the new command. Six Playwright tests in `apps/web/e2e/`,
 chromium only, ~3 seconds, `retries: 0`; `playwright.config.ts`'s `webServer`
@@ -758,9 +808,11 @@ non-blocking. Worth doing early in whatever comes after M0:
   already-documented width) coming back linewise/charwise where real Vim
   keeps it blockwise, and `iw`/`aw` with a count spanning several consecutive
   blank/whitespace-only lines.
-- `docs/curriculum.md` / `story-bible.md` / `stage-schema.md` — tracked
-  separately in `docs/CHECKLIST.md`'s "Docs written at M0" section, never
-  part of the formal "M0 done when" gate, but still undone.
+- ~~`docs/curriculum.md` / `story-bible.md` / `stage-schema.md`~~ — **closed at
+  M5 Wave A, 2026-08-20.** The first two are written and own their content; the
+  third is closed as decided-not-written, `schema.ts` being the authority. They
+  were tracked in `docs/CHECKLIST.md`'s "Docs written at M0" section and never
+  part of the formal "M0 done when" gate.
 - `H`/`M`/`L` — unblocked since M1 Wave A locked `Camera`'s `{topline,
   height}` shape, and deliberately kept OUT of M1 (`M1-PLAN.md` explains
   why: it is pure `vim-core` grammar work touching zero render files).

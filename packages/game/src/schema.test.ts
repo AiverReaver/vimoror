@@ -38,6 +38,31 @@ const base: RawStage = {
 
 const withBase = (patch: RawStage): RawStage => ({ ...base, ...patch });
 
+/**
+ * The floor: the seven fields a stage cannot be authored without, which is the
+ * exact shape `content/stages/act1-two-worlds.json` ships and what
+ * `docs/CHECKLIST.md` records as "the proof that authoring a stage takes seven
+ * fields". The claim has to be proven HERE rather than by that fixture, because
+ * M5 grows the fixture past seven fields and the proof must outlive it.
+ */
+const minimal: RawStage = {
+  id: 'm',
+  act: 1,
+  title: 'M',
+  buffer: ['x'],
+  par: 1,
+  solution: 'x',
+  win: [{ kind: 'buffer-equals', lines: [''] }],
+};
+
+const MINIMAL_FIELDS = Object.keys(minimal);
+
+const without = (field: string): RawStage => {
+  const copy = { ...minimal };
+  delete copy[field];
+  return copy;
+};
+
 /** `path: message` for every issue, which is what an author actually reads. */
 function issues(input: RawStage): string[] {
   const result = safeParseStage(input);
@@ -55,15 +80,7 @@ describe('a valid stage', () => {
   });
 
   it('resolves every default, so consumers never see undefined for them', () => {
-    const stage = parseStage({
-      id: 'm',
-      act: 1,
-      title: 'M',
-      buffer: ['x'],
-      par: 1,
-      solution: 'x',
-      win: [{ kind: 'buffer-equals', lines: [''] }],
-    });
+    const stage = parseStage(minimal);
     expect(stage.cursor).toEqual({ line: 0, col: 0 });
     expect(stage.entities).toEqual([]);
     expect(stage.teachesKeys).toEqual([]);
@@ -73,6 +90,18 @@ describe('a valid stage', () => {
     // NOT defaulted: `[]` and "absent" mean different things to a KeyPolicy, so
     // the field stays undefined rather than a default picking one silently.
     expect(stage.allowedKeys).toBeUndefined();
+  });
+
+  it('takes exactly seven fields — not six, not eight', () => {
+    // The test above proves seven SUFFICE; this proves seven are NEEDED, and
+    // only the pair is the claim. Give one of these seven a `.default()` and the
+    // floor silently drops to six with all 44 other tests in this file still
+    // green — measured, not assumed. (An eighth REQUIRED field is caught by the
+    // case above instead, since `minimal` then stops parsing at all.)
+    expect(MINIMAL_FIELDS).toHaveLength(7);
+    for (const field of MINIMAL_FIELDS) {
+      rejects(without(field), new RegExp(`^${field}: Required$`));
+    }
   });
 });
 

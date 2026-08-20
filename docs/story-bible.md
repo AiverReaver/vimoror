@@ -1,0 +1,150 @@
+# Story bible
+
+**One page, so a stage's voice is decided once instead of per stage.** The other
+M0 spine doc is `docs/curriculum.md`, which owns what a stage teaches; this one
+owns how it speaks. `MergedPlan.md`'s Story section stays the record of *why*
+each beat exists.
+
+The premise, stated once: you wake as a cursor in a cold, corrupted buffer. The
+text is someone's unfinished work. The antagonist is not a monster but **the
+Doubt** — the unsaved self, which rewrites you as you try to rewrite it. Vim's
+real mechanics are already precise metaphors for the psychology of self-doubt,
+so the mechanic *is* the meaning and the prose never has to explain it.
+
+## Invariants — these are not style preferences
+
+- **100% original in-game text.** Learn-Vim is CC BY-NC-SA 4.0 and Vim's own
+  docs are under the Open Publication License; both are **reference-only**.
+  Curriculum *ordering* is an uncopyrightable idea, wording is not. Copying
+  either one's prose or examples would force this game to be NonCommercial and
+  ShareAlike. Nothing is pasted, ever — not a sentence, not an example buffer.
+- **No doubt is ever killed for XP.** Every one resolves through integration or
+  conscious choice.
+- **No self-harm imagery.** Loss is shown only through abstraction — deletion,
+  silence, a blank buffer. No diagnosis is ever named.
+- **Never colour alone.** Every colour-coded element carries a redundant glyph
+  or label, which is why `glyph` is required on an entity and `label` is how the
+  overlay says what a thing is.
+- **No penalty, no judgmental copy.** Comfort and difficulty are the player's
+  choices about tolerance and challenge; nothing reports that Gentle Mode was on
+  and `scoring.ts` never reads it. Copy never grades the player.
+
+## Where prose lives
+
+The entire authorable prose surface is `content/stages/*.json`:
+
+| Field | What it is | Voice |
+|---|---|---|
+| `title` | the stage name | two or three words, title case — *Two Worlds*, *Word Power*, *The Grammar Awakens* |
+| `buffer[]` | the text the player edits, diegetically someone's unfinished work | lowercase, no terminal punctuation, reads as a draft |
+| `entities[].label` | what a thing is, for the overlay and for screen readers | lowercase noun phrase, no full stop — *the way out*, *an aside that has been here longer than you have* |
+| `beats[].text` | the story, fired by a condition | one to three short declarative sentences, sentence case, full stops |
+
+**Everything else that talks is code, and M5 does not touch it:**
+
+- outcome lines — `apps/web/src/runner.tsx` (`lossLine` at line 84, and the
+  `[+] you are through` / `[-] it ended here` markers in the overlay)
+- key-rejection lines — `packages/game/src/gating.ts`'s `REJECTION_LINES`, a
+  total map over core's 17 `InvalidReason`s, written in the Acts I–III register
+- hints are not prose at all — `hints.ts` returns the next keystrokes
+
+There is **no `content/story/` directory**, despite the tree in
+`MergedPlan.md:120`. A beat is a `{ id, text, startling, on }` record inside the
+stage that fires it, because the trigger is a condition and conditions live in
+the stage. Don't create one.
+
+## Voice, as it already ships
+
+Descriptive, not aspirational — every rule below is what the four shipped
+stages and the rejection lines already do.
+
+- **Second person, present tense.** The player is *you* and is never named.
+- **The mechanic is stated, then what it means. Never the lesson.** "It was
+  never load-bearing. You have read past it a hundred times and the sentence
+  held anyway." No beat names a key, and no beat tells the player what to press —
+  that is the hint layer's job, and a beat that instructs stops being story.
+- **Short.** One to three sentences. A beat lingers on screen until the next one,
+  so length is the whole cost.
+- **Flat.** No exclamation marks. No gore, no shouting, no italics-as-emphasis.
+  The dread is in what the sentence declines to say.
+- **The room is complicit, not evil.** "The room does not stay open that long."
+  "It was only ever moving when you moved." Things follow, wait, and decline;
+  nothing lunges.
+- **Second-person history.** The strongest shipped lines assert something about
+  the player's past — *you counted them without being asked to*, *you have read
+  past it a hundred times* — which is how a buffer implies a life.
+
+## Beats, keyed to acts and skills — never stage numbers
+
+Plan B numbered its beats off its own curriculum and only beat 1 aligned, so
+beats are keyed to an act and a skill here and `docs/curriculum.md` owns the
+stage table. Seven named beats; **none is authored yet.** The four beats that
+ship today (two in `act1-word-power`, two in `act2-grammar-awakens`) are unnamed
+atmosphere, not these.
+
+| Beat | Act, skill | Theme | Premise |
+|---|---|---|---|
+| **"hello, world"** | I, `i` | procrastination | an empty file in darkness; idle too long and the placeholder retypes itself into something anxious. Pressing `i` reveals the level was always there, just unlit — insert mode as the light switch |
+| **"the word that isn't wrong"** | II, `c` | perfectionism | the exit is only reachable by leaving several "wrong" words untouched; the level is *unsolvable* if you try to perfect everything |
+| **"the undo boss"** | III, `u`/`C-r` | rumination | every `u` shows a glimpse of the version where the bad thing didn't happen, then snaps back. You win by pressing `C-r` deliberately — choosing acceptance. The boss shrinks into a companion |
+| **"the macro that isn't yours"** | III, `q`/`@` | habits | a macro you recorded earlier runs loose, "helpfully" repeating a harmful edit. You fix it by reading the register and re-recording over it: habits are edited, not fought |
+| **"someone else's handwriting"** | IV, `/` | impostor syndrome | you hunt for evidence of your inadequacy in others' pristine buffers and find they share your flaws. The exit unlocks when you search your *own* buffer and find something worth keeping |
+| **"rewriting the sentence"** | V, `:s` | the self-narrative | substitutions revert the instant you look away — until you realise *you* are reverting them. Resolved with the `/c` confirm flag, instance by instance; blunt `:%s/` global positivity is explicitly rejected as false |
+| **"the file, saved"** | VI, `:w` | acceptance | a final boss is telegraphed and never comes; the only tension is your own hesitation to let the file be what it is. The file stays editable after the credits |
+
+Act meanings, for the register a stage should be written in: **I** learning to
+move at all, something moves only when you do · **II** what you delete leaves a
+hole that remembers, registers are memories you carry · **III** compulsion, and
+the undo tree as paths not taken · **IV** rumination, a corridor where `n` goes
+forever · **V** seeing the pattern across a whole life at once, and substituting
+it · **VI** the ending is a real Vim choice — save and leave, or quit without
+saving.
+
+## The escalation ceiling
+
+**Acts I–III stay restrained and mechanical.** The techniques the plan reserves
+for them: the buffer edits itself behind you and you only notice on scrollback;
+the status line echoes your keystrokes a beat late; glyphs decay on repeated
+cursor visits; one stage where `Esc` does not work and you are trapped in insert
+mode — able to *write* but not to *act* — while something approaches.
+
+**Acts IV–VI earn the bold, sandbox-internal fourth-wall breaks:** undo history
+containing edits you didn't make; a phantom second cursor; the Undo menu option
+itself flickering away at the rumination beat; flat clinical log-speak;
+references to your own play stats, never real PII; the late reveal that every
+"different" buffer was the same file at different points in undo history.
+
+**None of the four Acts I–III techniques is authorable today, and that is the
+ceiling that binds a beat.** Each one is an engine or renderer feature that does
+not exist: a buffer that edits itself needs the director, a late status line
+needs the runner, glyph decay needs the renderer, and a dead `Esc` contradicts
+`ALWAYS_ALLOWED`. **A beat is text with a trigger.** Authoring one means
+choosing a condition that already exists (`cursor-on`, `buffer-equals`,
+`keystrokes-over`, `threat-reaches-cursor`) and writing two sentences. Anything
+that needs more is a later milestone, not a beat.
+
+## `startling`, and the Gentle Mode contract
+
+`startling` is a **required** field on every beat — no default, because an author
+who forgets the flag ships a startle for a player who asked for none.
+
+What the flag actually does, and the authoring rule that follows from it:
+`session.ts` marks a beat fired whether or not it emits it, so suppression
+happens at the emission point only. The buffer, the tick, the threat positions,
+the score and the outcome are byte-identical with Gentle Mode on or off — that
+is what lets one player's replay reproduce under another's comfort settings.
+
+So: **a startling beat may never carry information the player needs.** If the
+route depends on reading it, Gentle Mode makes the stage harder, and comfort is
+not allowed to cost anything. Put anything load-bearing in a non-startling beat.
+
+Suppression is `gentle.ts`'s `allowsBeat`: a startling beat survives only when
+jump-scares are on *and* Gentle Mode is off. A non-startling beat is never
+filtered by either switch — the story is not the thing being disabled.
+
+Measured 2026-08-20: **`act2-grammar-awakens` already ships one
+`startling: true` beat** (`aside-removed`), so it is not true that no shipped
+stage authors one. Act I ships none — that is what M5 Wave D authors — and the
+E2E suite plays only the three Act I stages, so **nothing in it is ever
+suppressed** and `gentle.test.ts` remains the only place the filter actually
+removes a beat.

@@ -924,12 +924,30 @@ yet** — Wave 4 starts from zero scaffolding, not partial stubs.
 
 ### Docs written at M0, alongside the engine
 
-- [ ] `docs/curriculum.md` — **owns the single reconciled table** of acts,
+Written at **M5 Wave A** rather than M0 — five milestones late, and never part of
+M0's formal gate. The M5 block below has the per-item record.
+
+- [x] `docs/curriculum.md` — **owns the single reconciled table** of acts,
       stages and skills. PlanB's story beats were numbered off its own
       curriculum (only beat 1 aligned), so beats are keyed to acts and skills
-      here, never to stage numbers.
-- [ ] `docs/story-bible.md`
-- [ ] `docs/stage-schema.md`
+      here, never to stage numbers. Carries the per-skill Act I mapping that
+      makes "Act I covers its own curriculum row" measurable, and the authoring
+      conventions (par on the solution's floor, `teachesKeys` read per row).
+- [x] `docs/story-bible.md` — voice, the seven named beats keyed to acts and
+      skills, the escalation ceiling, and the Gentle Mode authoring contract.
+- [x] `docs/stage-schema.md` — **decided: never written.** The box is ticked
+      because the question is closed, not because a file appeared. `schema.ts` is
+      the authority and already comments the four rules an author gets wrong
+      (absent-vs-empty `allowedKeys` 402, `teachesKeys ⊆ allowedKeys` 415, the
+      par floor 441, the budget floor 448). A prose mirror is a second authority
+      that goes stale the first time a field changes — the argument M4 already
+      used for refusing a Zod mirror of `EngineSnapshot`. `curriculum.md`'s last
+      section carries the pointer instead. **`MergedPlan.md`'s tree and its M0
+      docs promise both carry the 2026-08-20 revision note**; `PlanA.md` and
+      `docs/{M2,M4}-PLAN.md` keep their mentions, deliberately — a superseded
+      source plan and two completed-milestone plans record what was true when
+      they were written, and editing them would rewrite history to tidy a
+      pointer.
 
 ### M0 done when
 
@@ -1864,8 +1882,10 @@ done-line puts out of bounds, or belongs to a milestone that has not started:
       `'undolevels'=-1`. Wave D modelled none of it: core has no undo limit and
       the schema no field to carry one. It wants both, not a modifier that lies
       about them.
-- [ ] **Docs unwritten since M0:** `docs/curriculum.md`, `docs/story-bible.md`,
-      `docs/stage-schema.md` (tracked in "Docs written at M0" above too).
+- [x] **Docs unwritten since M0:** closed at M5 Wave A —
+      `docs/curriculum.md` and `docs/story-bible.md` are written,
+      `docs/stage-schema.md` is closed as decided-not-written (tracked in "Docs
+      written at M0" above too).
 - [ ] **Marked `ponytail:` ceilings** — the hint path is replayed per request
       (memoize if a long recorded solution makes it measurable); the undo tree
       stores a whole buffer per node, so a save grows with edits × buffer size;
@@ -3567,8 +3587,105 @@ Wave E, each against the shipped app rather than against the plan:
 
 ## M5 — Act I authored end to end
 
+**`docs/M5-PLAN.md` is the decomposed build plan** — six facts verified against
+source, file breakdown, build order (waves A–D), testing strategy and an explicit
+done-line, same shape as `M1-PLAN.md` through `M4-PLAN.md`. The bullets below stay
+as the compressed tracking checklist; that doc is the plan of record for *how*.
+Three things it verified that the bullets cannot show. **M4's E2E suite is
+hardcoded to Act I's exact numbers** (`shell.ts`'s seeded `bestKeystrokes`, the
+`par N` assertions, `act1-word-power`'s `keystrokes-over: 20`), so no wave of M5
+touches content alone and every stage wave carries its spec update. **Stage 1's
+seven-field thinness is a proof no test carries** — which Wave A measured and
+found **already false**: `schema.test.ts` has carried a seven-field case since
+M2 Wave B, and `gating.test.ts` carries the ungated half. See Wave A's block.
+And **`docs/stage-schema.md` should stay unwritten**: `schema.ts` is the
+authority and already comments the four rules an author gets wrong, so a prose
+mirror would be a second authority that goes stale — the same argument M4 used
+for refusing a Zod mirror of `EngineSnapshot`.
+
 - [ ] Stages 1–3 authored **in the editor**, proving the whole pipeline without
       touching code
+- [ ] **Act I covers its own curriculum row.** Measured 2026-08-20 by expanding
+      each stage's `teachesKeys` and diffing against the table: Two Worlds
+      declares no `teachesKeys` at all and `o`/`O` appear in no shipped solution,
+      Four Directions omits `gg` and counts `1`–`9`, Word Power omits **`b`, `B`,
+      `F` and `T`** — four keys, not the two the plan claimed. Every gap but
+      `o`/`O` is a key `allowedKeys` already permits, so `o`/`O` is the
+      substantive hole and the rest are declarations. The per-skill table is in
+      `docs/curriculum.md`.
+- [ ] **Act I's named story beat** — "hello, world" (Act I, `i`) —
+      procrastination. It belongs to `act1-two-worlds`, which today has no
+      `beats` field.
+- [ ] **One `startling: true` beat ships in Act I**, and a new `gentle.spec.ts`
+      proves Gentle Mode suppresses it while the non-startling beats survive.
+      Restrained per the Acts I–III escalation ceiling: a beat is text with a
+      trigger, not a renderer feature. **The E2E hole is narrower than M4 stated**
+      — `act2-grammar-awakens` has shipped a `startling: true` beat since M2, so
+      the gap is not that no stage authors one but that the E2E suite plays only
+      Act I, where none is authored.
+- [x] **`docs/curriculum.md`** written, owning the reconciled table (moved out of
+      this file) plus the skill→stage column that makes the row above measurable;
+      **`docs/story-bible.md`** written thin, owning Act I's voice. Both are the
+      M0 spine `MergedPlan.md:335` promised "so authoring has a spine before M5".
+
+### Wave A — the spine, and the proof that was already there — **done** (2026-08-20)
+
+- [x] **`docs/curriculum.md`** — the reconciled table with a fourth column
+      (what is authored today), the **per-skill Act I mapping** that turns "Act I
+      covers its own curriculum row" from a claim into a measurement, and six
+      authoring conventions decided once instead of per stage. The table's second
+      copy is gone from this file, which now points at it.
+- [x] **`docs/story-bible.md`** — the invariants that are not style preferences
+      (original text and the two reference-only licences, no doubt killed for XP,
+      no self-harm imagery, never colour alone, no judgmental copy), **where prose
+      lives** as a table of the four authorable fields, the voice derived
+      descriptively from the copy that already ships, the seven named beats keyed
+      to acts and skills, the escalation ceiling, and the Gentle Mode authoring
+      contract.
+- [x] **`docs/stage-schema.md` closed as decided, not done** — see the "Docs
+      written at M0" section for the full reasoning and for which documents were
+      re-pointed (`MergedPlan.md` by dated revision note, this file, `HANDOFF.md`)
+      and which were deliberately left as historical record (`PlanA.md`,
+      `M2-PLAN.md`, `M4-PLAN.md`).
+- [x] **The plan's fact 3 was wrong, and the wave is smaller for it.**
+      `docs/M5-PLAN.md` prescribed adding a seven-field case to
+      `schema.test.ts` because "the proof lives nowhere else". It did:
+      *resolves every default* (M2 Wave B) parses exactly the seven fields
+      `act1-two-worlds` ships and asserts `cursor`, `entities`, `teachesKeys`,
+      `lose`, `beats` and `options` all materialise with `allowedKeys` absent,
+      and `gating.test.ts` asserts absent-means-ungated. Both use inline
+      literals, so **neither dies when stage 1 grows** — the risk fact 3 named
+      does not exist. A duplicate test was not written.
+- [x] **What was actually missing was the other half of the claim.**
+      `CHECKLIST.md`'s "the proof that authoring a stage takes seven fields"
+      needs seven to SUFFICE *and* seven to be NEEDED; only the first was
+      pinned. One test now asserts each of the seven is required and that there
+      are exactly seven — the minimal fixture is hoisted to a `minimal` const
+      the older test reuses, so the two halves read as one proof.
+- [x] **Mutation-tested, since it passed first run.** Five mutations, all
+      caught: a `.default()` on `par` (**caught only by the new test** — the
+      other 44 in the file pass), `teachesKeys` losing `.default([])`, `beats`
+      turning `.optional()`, `lose` losing `.default([])`, and an eighth
+      required field. The last four are caught by the older defaults case, which
+      is what proves the pair covers the plan's named mutation ("delete each
+      `.default()` in turn").
+- [x] **Third correction, found while writing `story-bible.md`:** the plan says
+      M5 authors "beat text, win and lose lines, stage titles". Win and lose
+      lines are **code** — `runner.tsx`'s `lossLine` and outcome markers, plus
+      `gating.ts`'s 17 `REJECTION_LINES` — and M5's own done-when 8 forbids
+      touching them. The authorable prose surface is exactly `title`,
+      `buffer[]`, `entities[].label` and `beats[].text`, which is now a table in
+      `story-bible.md` so no wave edits a source file thinking it is content.
+- [ ] **Found, not fixed:** `gating.ts`'s header says core's `InvalidReason`
+      union is "16 members wide". It is 17, and `REJECTION_LINES` maps all 17 —
+      the map is right, the sentence about it is stale. Left alone because M5's
+      done-when 8 forbids touching `packages/game` outside the one test case, and
+      a one-word comment fix is not worth breaking that boundary for. Whoever
+      next edits that file should correct it.
+- [x] `pnpm test` green — **1729** (34 files), one more than M4's 1728.
+      `pnpm validate:stages` 4/4, `pnpm demo` 4/4, `pnpm typecheck` clean.
+      `pnpm test:e2e` untouched by this wave and still 6/6 — Wave A changes no
+      content and no literal the specs read.
 
 ---
 
@@ -3586,17 +3703,12 @@ Wave E, each against the shipped app rather than against the plan:
 
 ## Curriculum — 13 stages in 6 acts
 
-`docs/curriculum.md` owns the reconciled table. Stage 12 is **split**: the
-search/replace mechanics stay at 12, and `:w` acceptance becomes Stage 13.
-
-| Act | Stages | Skills |
-|---|---|---|
-| I — The Cold Buffer | 1 Two Worlds · 2 Four Directions · 3 Word Power | modes, `Esc`, `i o O` · `hjkl 0 ^ $ gg G` + counts · `w b e W B E f F t T ; ,` |
-| II — The Deletions | 4 First Blood · 5 The Grammar Awakens · 6 Change & Build · 7 Inventory · 8 Precision Objects | `x X r u C-r` · `d` + composition, `dd D` · `c C s S a I A R` · `y p P`, registers · text objects, `%` |
-| III — The Recursion | 9 The Echo · 11 Automation | `.` · `q @ @@`, marks, `C-o C-i` |
-| IV — The Search | 12a | `/ ? n N * #` |
-| V — The Rewrite | 10 Paint Mode · 12b | `v V C-v` · `:s`, ranges, `:g` `:v` |
-| VI — Write and Quit | 13 The File, Saved | buffers, `:w`, `ZZ` / `ZQ` |
+**`docs/curriculum.md` owns the reconciled table, and holds the only copy of it
+as of M5 Wave A.** The duplicate that lived here is gone: a checklist tracks, and
+should not own the reference data authoring reads on every stage. That file also
+carries what no copy of the table had — the per-skill Act I mapping, and the
+authoring conventions. Stage 12 is **split** there: the search/replace mechanics
+stay at 12, and `:w` acceptance becomes Stage 13.
 
 - [ ] The spine is **operator + motion = action**. Shortcuts are revealed as
       *sugar after* the grammar lands — `x` is secretly `dl`, `D` is `d$`, `s`
@@ -3606,6 +3718,11 @@ search/replace mechanics stay at 12, and `:w` acceptance becomes Stage 13.
 ---
 
 ## Story beats — keyed to acts and skills, never stage numbers
+
+**`docs/story-bible.md` owns each beat's premise and the voice it is written in.**
+The boxes below stay here, because which beats are authored is tracking state.
+None is authored yet: the four beats that ship (two in `act1-word-power`, two in
+`act2-grammar-awakens`) are unnamed atmosphere, not these seven.
 
 - [ ] **"hello, world"** (Act I, `i`) — procrastination
 - [ ] **"the word that isn't wrong"** (Act II, `c`) — perfectionism; the level is
@@ -3622,6 +3739,12 @@ search/replace mechanics stay at 12, and `:w` acceptance becomes Stage 13.
       never comes; the file stays editable after the credits
 
 ### Horror escalation
+
+**The ceiling is `docs/story-bible.md`'s to state; these are the deliverables.**
+Measured at Wave A: **none of the four Acts I–III techniques below is authorable
+today** — each needs the director, the runner or the renderer, and a dead `Esc`
+contradicts `ALWAYS_ALLOWED`. A `startling` beat is text with a trigger, which is
+all M5 Wave D authors.
 
 - [ ] **Acts I–III restrained and mechanical:** the buffer edits itself behind
       you and you only notice on scrollback; the status line echoes your

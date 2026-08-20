@@ -124,6 +124,8 @@ vimorror/
 └─ docs/          curriculum.md, story-bible.md, stage-schema.md
 ```
 
+*Revised 2026-08-20:* two of those three docs are written at M5 Wave A, `stage-schema.md` is closed as decided-not-written, and `content/story/*.md` was never created and should not be — see the note at the end of the Story section for both reasons.
+
 ---
 
 # M0 — The interpreter + golden-test harness
@@ -331,6 +333,8 @@ Acts IV–VI earn the bold, sandbox-internal fourth-wall breaks: undo history co
 Every one of these routes through `director.*`. Nothing in the horror layer is allowed to reach into core by another path.
 
 `docs/story-bible.md` and `docs/curriculum.md` are written at M0 alongside the engine, so authoring has a spine before M5.
+
+*Revised 2026-08-20:* both are written at **M5 Wave A**, not M0 — five milestones late, and never part of M0's formal gate. The spine arrived before Act I was authored, which is what the promise was for. The third doc this plan's tree lists, `docs/stage-schema.md`, is **closed as decided-not-written**: `packages/game/src/schema.ts` is the authority and already comments the four rules an author gets wrong, so a prose mirror would be a second authority that goes stale the first time a field changes — the same argument M4 used for refusing a Zod mirror of `EngineSnapshot`. `docs/curriculum.md` carries the pointer to the schema instead. The tree's `content/story/*.md` was likewise never created and should not be: `schema.ts` makes a beat a record inside the stage that fires it, since the trigger is a condition and conditions live in the stage. Status tracked in `docs/CHECKLIST.md`.
 
 ---
 
