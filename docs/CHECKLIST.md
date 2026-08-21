@@ -3602,8 +3602,10 @@ done-line, same shape as `M1-PLAN.md` through `M4-PLAN.md`. The bullets below st
 as the compressed tracking checklist; that doc is the plan of record for *how*.
 Three things it verified that the bullets cannot show. **M4's E2E suite is
 hardcoded to Act I's exact numbers** (`shell.ts`'s seeded `bestKeystrokes`, the
-`par N` assertions, `act1-word-power`'s `keystrokes-over: 20`), so no wave of M5
-touches content alone and every stage wave carries its spec update. **Stage 1's
+`par N` assertions, `act1-word-power`'s `keystrokes-over: 20`), so a content
+change may never be deferred past its own wave — **though Wave C then showed the
+stronger reading was wrong**: a wave that only declares `teachesKeys` moves no
+number a spec reads, and its E2E gate was 6/6 untouched. **Stage 1's
 seven-field thinness is a proof no test carries** — which Wave A measured and
 found **already false**: `schema.test.ts` has carried a seven-field case since
 M2 Wave B, and `gating.test.ts` carries the ungated half. See Wave A's block.
@@ -3612,11 +3614,13 @@ authority and already comments the four rules an author gets wrong, so a prose
 mirror would be a second authority that goes stale — the same argument M4 used
 for refusing a Zod mirror of `EngineSnapshot`.
 
-- [ ] Stages 1–3 authored **in the editor**, proving the whole pipeline without
-      touching code. **Stage 1 done at Wave B** — and "without touching code" is
-      where the plan was wrong rather than optimistic; see Wave B's block for the
-      four files it did not predict.
-- [ ] **Act I covers its own curriculum row.** Measured 2026-08-20 by expanding
+- [x] Stages 1–3 authored **in the editor**, proving the whole pipeline without
+      touching code. **Stage 1 done at Wave B, stages 2–3 at Wave C** — and
+      "without touching code" is where the plan was wrong rather than optimistic
+      for stage 1; see Wave B's block for the four files it did not predict.
+      Wave C is the wave that *did* touch content alone: four spec strings, two
+      files, nothing outside `content/` and `docs/`.
+- [x] **Act I covers its own curriculum row — closed at Wave C.** Measured 2026-08-20 by expanding
       each stage's `teachesKeys` and diffing against the table: Two Worlds
       declares no `teachesKeys` at all and `o`/`O` appear in no shipped solution,
       Four Directions omits `gg` and counts `1`–`9`, Word Power omits **`b`, `B`,
@@ -3625,7 +3629,12 @@ for refusing a Zod mirror of `EngineSnapshot`.
       substantive hole and the rest are declarations. The per-skill table is in
       `docs/curriculum.md`. **Stage 1's three rows are closed at Wave B**
       (`teachesKeys: ["ioO", "<Esc>"]`, and both `o` and `O` pressed by the
-      shipped solution); stages 2 and 3 are Wave C's.
+      shipped solution); **stages 2 and 3 closed at Wave C** — `gg` and
+      `123456789` on Four Directions, `["fFtT", ";,", "wbeWBE"]` on Word Power,
+      every row of the per-skill table now reading *covered*. Wave C also found
+      that this field is **player-facing copy** rather than the pedagogy metadata
+      the plan called it (`select-screen.tsx:109` renders it verbatim), which is
+      why the Word Power specs were widened in place instead of appended.
 - [x] **Act I's named story beat** — "hello, world" (Act I, `i`) —
       procrastination. Authored at Wave B on `act1-two-worlds` as `hello-world`,
       `startling: false`, firing on `buffer-equals ["hello, world"]` — the tick
@@ -3796,6 +3805,102 @@ for refusing a Zod mirror of `EngineSnapshot`.
       round-trip loop that already covers a gated stage). `pnpm typecheck` clean,
       `pnpm validate:stages` 4/4, `pnpm demo` 4/4, `pnpm goldens:verify` zero
       changed bytes, **`pnpm test:e2e` 6/6 with the new numbers**.
+
+### Wave C — stages 2 and 3, and Act I's curriculum row closed — **done** (2026-08-21)
+
+- [x] **Four spec strings across two files, both authored through the editor's
+      `teachesKeys` textarea and both round-tripped byte-identical.**
+      `act1-four-directions` `["hjkl0^$", "G"]` → `["hjkl0^$", "gg", "G",
+      "123456789"]`, `act1-word-power` `["ft", ";,", "weWE"]` →
+      `["fFtT", ";,", "wbeWBE"]`. Opened from the header's
+      `open from content/stages…` dropdown, edited in the panel, and the export
+      pane's bytes written to disk verbatim — 1038 out / 1038 back and 1602 /
+      1602 on re-open, which is the check that matters because
+      `apps/editor/src/draft.test.ts` asserts every fixture re-exports to itself.
+      The native save picker is still the one undriveable surface, and
+      `export-pane.tsx:4` is why the substitution is exact rather than close:
+      "`exportStage` already produced the exact bytes a save writes."
+- [x] **Act I's curriculum row is closed.** Every skill the row names is now
+      claimed by exactly one stage's `teachesKeys`, per-skill in
+      `docs/curriculum.md`: `gg` and counts `1`–`9` on Four Directions, `b` `B`
+      `F` `T` on Word Power. All four were already permitted, so all four were
+      declarations — no `allowedKeys`, `par`, `solution`, `buffer`, entity or
+      budget changed anywhere.
+- [x] **Widened in place rather than appended, and that is a content decision
+      rather than a stylistic one** — see the `teachesKeys`-is-copy finding below.
+      `["fFtT", ";,", "wbeWBE"]` is three families; `["ft", ";,", "weWE", "bB",
+      "FT"]` would have been the same eight keystrokes reading as *the three we
+      meant plus two we forgot*.
+- [x] **No paired spec update, and that corrects the plan rather than skipping a
+      step.** `docs/M5-PLAN.md` fact 2 says "every stage wave carries its paired
+      spec update"; Wave C moved no number any spec reads, so `shell.ts` and the
+      three specs are untouched and `pnpm test:e2e` was 6/6 before and after. The
+      rule that survives is that a content change may not be deferred past its
+      own wave — not that every wave owes the specs an edit. Recorded in the plan.
+- [x] **All three stages complete in the app** — stages 2 and 3 played directly at
+      `:set magic`, Four Directions `2 keys, par 3 — 1 under · [*] clean run` and
+      Word Power `8 keys, par 8 — exactly par · [*] clean run` with the
+      `third-door-found` beat behind the overlay. Stage 1 is **not** directly
+      playable under this automation: a synthesised space keydown arrives as
+      `{key: "", code: ""}`, reproducing Wave B's finding with a capture listener,
+      so `hello,world` never gets its space. Its half rests on Wave B's session
+      plus `validate:stages`' replay at all three presets.
+- [x] **The four new declarations were exercised live before being trusted**, in
+      throwaway sessions, because a declared key nothing presses is the shape of
+      the hole fact 4 found: `3j` and `gg` on Four Directions, `W W B b` and
+      `fl` / `Ft` / `Te` on Word Power. Every one moved the cursor and none was
+      rejected.
+- [x] **The finding that changes what `teachesKeys` is: it is player-facing copy,
+      not metadata.** `apps/web/src/select-screen.tsx:109` renders it verbatim —
+      `` · teaches ${stage.teachesKeys.join(' ')}`` — unexpanded, space-joined, on
+      the row the player picks a room from. Every wave before this treated the
+      field as bookkeeping. Two consequences: spec grouping is a content decision
+      (above), and **notation is the display**, so Four Directions' row now reads
+      `teaches hjkl0^$ gg G 123456789` with the count run showing as a number.
+      Kept, because `schema.ts:60-67` blesses one entry covering the run and
+      `allowedKeys` already carries the same shape; the alternative is nine
+      one-character entries. Convention 9 in `docs/curriculum.md`.
+- [x] **The gap Wave C found and deliberately did not close.** That string is
+      untested: `apps/web/src/select-screen.test.ts` covers `byAct` only and never
+      renders, and the E2E specs locate stage rows by the button's accessible
+      name, which the `teaches` span sits outside — so no locator can collide with
+      the new specs and nothing would catch the line disappearing. Left alone on
+      purpose: it is coverage for a renderer M5 does not own, and M5's done-when 8
+      is explicit about renderer work. Named here so it is a decision rather than
+      an oversight.
+- [x] **A second finding, this one about how much a gated stage can teach `f`.**
+      `KeyPolicy` is mode-blind (convention 7) and equally blind to a motion's
+      ARGUMENT, so on `act1-word-power` `fr` — jump to the `r` of "corridor" —
+      returns **"You have not been given that key yet."** Measured in the app.
+      `fl`, `Ft` and `Te` work because `l`, `t`, `e` are permitted; 16 of 26
+      letters are reachable targets. The stage's own route is coherent (`f,` then
+      `;`, and line 3 is all commas), but the new `F`/`T` declaration is honest
+      about permission and thin on practice. Fixing it means widening a **gate**,
+      not a declaration, so it was left to whoever revisits Act I's difficulty.
+      Convention 10.
+- [x] **Convention 4's "for no recorded reason" now has its reason, and the slack
+      stays.** `act1-four-directions` sits at par 3 on a two-key solution against
+      a convention that says par sits on the floor. Closing it would delete the
+      scoring display's **under-par** branch from the E2E suite — `2 keys, par 3
+      — 1 under` is the only under-par result any shipped stage can produce and
+      `save-round-trip.spec.ts` asserts that exact string. Kept deliberately, and
+      the reason is now written down.
+- [x] **The subset rule was negative-controlled rather than assumed live**:
+      `teachesKeys` gaining `"z"` on Four Directions fails with
+      `teachesKeys.4: teaches "z", which allowedKeys locks`. Alongside it, one
+      thing worth not over-trusting — `expandKeySpecs` returns a **Set**, so
+      `"gg"` collapses to the single token `g` and is indistinguishable from
+      `"g"`. Writing `"gg"` is honest notation, not a stricter assertion.
+- [x] **No new test, and that is the considered answer.** The change is four
+      strings of data; `schema.test.ts` already sweeps `content/stages/` and
+      requires every file to parse, `validate:stages` already replays every
+      solution at all three presets, and `draft.test.ts` already round-trips every
+      fixture. The only thing a new unit test could pin is the select-screen
+      template, which is the gap above.
+- [x] `pnpm test` **1729** green (34 files, unchanged), `pnpm typecheck` clean,
+      `pnpm validate:stages` 4/4, `pnpm goldens:verify` zero changed bytes,
+      **`pnpm test:e2e` 6/6 unchanged**. `pnpm demo` not cited: it reads no stage
+      file, per Wave B's correction to the plan's testing section.
 
 ---
 

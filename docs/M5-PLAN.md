@@ -171,6 +171,26 @@ closing it is what M5 is for.
 > to Act I (read "claimed by exactly one stage" per curriculum row, not per raw
 > keystroke), and counts are `1`–`9` because `0` is separately the line-start
 > motion, already declared inside `hjkl0^$`.
+>
+> **AND CORRECTED AT WAVE C — "`teachesKeys` is pedagogy metadata … invisible to
+> `pnpm validate:stages` and always will be" is half wrong, and the wrong half
+> is the half that matters.** Invisible to the validator, yes. Invisible, no:
+> `apps/web/src/select-screen.tsx:109` renders the field **verbatim to the
+> player** as `` · teaches ${stage.teachesKeys.join(' ')}`` — unexpanded specs,
+> space-joined, on the row a player picks a room from, with the file's own doc
+> comment saying why ("a player choosing a room deserves to know it is about `w`
+> and `b` before they are inside it"). So this whole wave edits copy, not
+> bookkeeping, and the choice of spec *grouping* is a content decision the plan
+> never framed as one — which is why Wave C widened Word Power's specs in place
+> rather than appending the four keys as two more entries. It is now convention 9
+> in `docs/curriculum.md`, together with the cost it makes visible: Four
+> Directions' select row now reads `teaches hjkl0^$ gg G 123456789`, where one
+> spec covering the count run displays as a number. Recorded as a ceiling; fixing
+> the rendering is a `select-screen.tsx` change and done-when 8 forbids it.
+> Nothing tests that string either — `select-screen.test.ts` covers `byAct` and
+> never renders, and the E2E specs match rows by the button's accessible name,
+> which the `teaches` span sits outside. That is the one gap Wave C found and did
+> not close, deliberately: it is coverage for a renderer M5 does not own.
 
 ### 5. The spine was never written — and one of the three docs should stay unwritten
 
@@ -287,6 +307,16 @@ flat ordered list of four ids today, and the unlock chain reads its order.
   `N keys, par N` assertions, the recorded-progress object.
 - **`difficulty-asymmetry.spec.ts`** — only if `act1-word-power`'s par, solution
   or budget moves.
+
+  > **CORRECTED AT WAVE C — "never a separate wave" is right, but "every stage
+  > wave carries its spec update" is not.** Wave C moved no par, solution, buffer
+  > or budget, so not one literal in `shell.ts` or the three specs changed and
+  > `pnpm test:e2e` was 6/6 before and after. The rule that survives is the one
+  > fact 2 actually proves: a content change **may not be deferred past its own
+  > wave**, because the gate reads Act I as literals. Whether a given wave owes
+  > the specs an edit is a question about what it touched, and a wave that only
+  > declares `teachesKeys` owes them nothing — the field is player-visible copy
+  > (fact 4's Wave C correction) but sits outside every locator the suite uses.
 - **new: `gentle.spec.ts`** — Gentle Mode suppresses Act I's startling beat and
   leaves the non-startling ones. The one test M4's suite could not write.
 
@@ -367,6 +397,40 @@ flat ordered list of four ids today, and the unlock chain reads its order.
    skill in Act I's curriculum row is claimed by some stage's `teachesKeys`, the
    mapping is written in `curriculum.md`, all three stages complete in the app,
    and the gate is green.
+
+   **Done, 2026-08-21.** Four spec strings across two files, both through the
+   editor's `teachesKeys` textarea, both round-tripped byte-identical from disk:
+   `act1-four-directions` `["hjkl0^$", "G"]` → `["hjkl0^$", "gg", "G",
+   "123456789"]` (1038 bytes out, 1038 back), `act1-word-power`
+   `["ft", ";,", "weWE"]` → `["fFtT", ";,", "wbeWBE"]` (1602 / 1602). **No par,
+   solution, buffer, entity or budget moved, so no paired spec update was needed
+   and none was made** — the one wave of M5 that genuinely touches content alone,
+   which fact 2 said could not exist and was right about for the reason it gave
+   (a par change) rather than in general. Four Directions took fact 6's reformat
+   (inline `{ "line": 0, "col": 0 }` and one-line arrays expanded) on top of its
+   four-line semantic change; Word Power was already editor-formatted from M3 and
+   its whole diff is 4 lines. Widened in place rather than appended, for
+   convention 9's reason. Gates: `test` 1729, `typecheck` clean,
+   `validate:stages` 4/4, `goldens:verify` zero changed bytes, **`test:e2e` 6/6
+   unchanged**. Played in the app at `:set magic`: Four Directions `2 keys, par 3
+   — 1 under · [*] clean run`, Word Power `8 keys, par 8 — exactly par · [*]
+   clean run`, both with the four newly-declared skills exercised live first in a
+   throwaway session — `3j` and `gg` on stage 2, `b` `B` `F` `T` on stage 3 —
+   because a declaration nothing presses is the shape of hole fact 4 found. Two
+   plan errors corrected inline (fact 4's "invisible … and always will be", and
+   the `apps/web/e2e/` breakdown below) and three findings recorded as
+   conventions 4, 9 and 10 in `docs/curriculum.md`.
+
+   > **THE ONE THING WAVE C COULD NOT DO, same wall as Wave B.** Stage 1 is not
+   > completable under this browser automation: a synthesised space keydown
+   > arrives as `{key: "", code: "", length 0}` — measured again here with a
+   > capture listener, so Wave B's finding reproduces exactly — and `keyTokenFor`
+   > correctly refuses it, leaving `hello,world` un-spaced and the stage
+   > unwinnable. So "all three stages complete in the app" is proved directly for
+   > stages 2 and 3 only. Stage 1's half rests on Wave B's own session plus
+   > `validate:stages`, which replays all three solutions through a real
+   > `GameSession` at all three presets and asserts a win — the same substitution
+   > Wave B recorded, and the reason its 4/4 is a check rather than a formality.
 4. **Wave D — the first startling beat, and the gate that proves it.** Author one
    `startling: true` beat in Act I, restrained per the escalation ceiling —
    Acts I–III are "mechanical," so no fourth-wall break, no phantom cursor, and
