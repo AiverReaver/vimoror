@@ -78,19 +78,32 @@ stages and the rejection lines already do.
 
 Plan B numbered its beats off its own curriculum and only beat 1 aligned, so
 beats are keyed to an act and a skill here and `docs/curriculum.md` owns the
-stage table. Seven named beats; **none is authored yet.** The four beats that
-ship today (two in `act1-word-power`, two in `act2-grammar-awakens`) are unnamed
-atmosphere, not these.
+stage table. Seven named beats; **one is authored** — "hello, world", at M5
+Wave B. The four that already shipped (two in `act1-word-power`, two in
+`act2-grammar-awakens`) are unnamed atmosphere, not these.
 
 | Beat | Act, skill | Theme | Premise |
 |---|---|---|---|
-| **"hello, world"** | I, `i` | procrastination | an empty file in darkness; idle too long and the placeholder retypes itself into something anxious. Pressing `i` reveals the level was always there, just unlit — insert mode as the light switch |
+| **"hello, world"** ✅ | I, `i` | procrastination | an empty file in darkness; idle too long and the placeholder retypes itself into something anxious. Pressing `i` reveals the level was always there, just unlit — insert mode as the light switch |
 | **"the word that isn't wrong"** | II, `c` | perfectionism | the exit is only reachable by leaving several "wrong" words untouched; the level is *unsolvable* if you try to perfect everything |
 | **"the undo boss"** | III, `u`/`C-r` | rumination | every `u` shows a glimpse of the version where the bad thing didn't happen, then snaps back. You win by pressing `C-r` deliberately — choosing acceptance. The boss shrinks into a companion |
 | **"the macro that isn't yours"** | III, `q`/`@` | habits | a macro you recorded earlier runs loose, "helpfully" repeating a harmful edit. You fix it by reading the register and re-recording over it: habits are edited, not fought |
 | **"someone else's handwriting"** | IV, `/` | impostor syndrome | you hunt for evidence of your inadequacy in others' pristine buffers and find they share your flaws. The exit unlocks when you search your *own* buffer and find something worth keeping |
 | **"rewriting the sentence"** | V, `:s` | the self-narrative | substitutions revert the instant you look away — until you realise *you* are reverting them. Resolved with the `/c` confirm flag, instance by instance; blunt `:%s/` global positivity is explicitly rejected as false |
 | **"the file, saved"** | VI, `:w` | acceptance | a final boss is telegraphed and never comes; the only tension is your own hesitation to let the file be what it is. The file stays editable after the credits |
+
+**What "hello, world" became, and what it had to give up.** Authored on
+`act1-two-worlds` as the beat id `hello-world`, `startling: false`, triggered by
+`buffer-equals ["hello, world"]` — so it fires on the tick the first insert
+session closes, which is the closest a beat can get to "on `i`". The premise's
+two mechanical halves are **not** authored and could not be: an idle timer that
+retypes the placeholder needs the director, and a level that is dark until lit
+needs the renderer. Neither exists, and the ceiling below says so. What survived
+is the half that was always the point — the room was already there — asserted
+about the player's past rather than shown: *The room was here the whole time,
+unlit. You have walked past this file for weeks and called that thinking.* The
+beat names no key and no mode, per the voice rules; the lighting metaphor lives
+in "unlit" and nowhere else.
 
 Act meanings, for the register a stage should be written in: **I** learning to
 move at all, something moves only when you do · **II** what you delete leaves a
@@ -148,3 +161,12 @@ stage authors one. Act I ships none — that is what M5 Wave D authors — and t
 E2E suite plays only the three Act I stages, so **nothing in it is ever
 suppressed** and `gentle.test.ts` remains the only place the filter actually
 removes a beat.
+
+Wave B moved one thing here without closing that hole: `act1-two-worlds`'s
+`hello-world` beat is now asserted **in the E2E suite** (`first-run.spec.ts`
+reads `.dialogue` mid-route, and `save-round-trip.spec.ts` reads it after the
+reload), so the suite now proves a shipped beat *reaches the screen*. It still
+proves nothing about suppression, because a non-startling beat is never filtered
+by either switch. Wave D's `gentle.spec.ts` is the other half, and this beat is
+the one it will use as the control: the startling beat disappears, this one does
+not.

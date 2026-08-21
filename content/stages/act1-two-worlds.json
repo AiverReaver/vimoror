@@ -2,8 +2,42 @@
   "id": "act1-two-worlds",
   "act": 1,
   "title": "Two Worlds",
-  "buffer": ["world"],
-  "par": 9,
-  "solution": "ihello, <Esc>",
-  "win": [{ "kind": "buffer-equals", "lines": ["hello, world"] }]
+  "buffer": [
+    "world"
+  ],
+  "allowedKeys": [
+    "ioO",
+    "hello,",
+    "later",
+    "<Space>"
+  ],
+  "teachesKeys": [
+    "ioO",
+    "<Esc>"
+  ],
+  "par": 18,
+  "solution": "ihello, <Esc>olater<Esc>O<Esc>",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "hello, world",
+        "",
+        "later"
+      ]
+    }
+  ],
+  "beats": [
+    {
+      "id": "hello-world",
+      "text": "The room was here the whole time, unlit. You have walked past this file for weeks and called that thinking.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "hello, world"
+        ]
+      }
+    }
+  ]
 }

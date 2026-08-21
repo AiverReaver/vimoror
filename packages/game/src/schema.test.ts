@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS, VimEngine } from '@vimorror/core';
 
-import { expandKeySpecs, formatIssues, parseStage, safeParseStage } from './index.ts';
+import { expandKeySpecs, formatIssues, parseStage, safeParseStage, stageKeyPolicy } from './index.ts';
 
 type RawStage = Record<string, unknown>;
 
@@ -40,10 +40,11 @@ const withBase = (patch: RawStage): RawStage => ({ ...base, ...patch });
 
 /**
  * The floor: the seven fields a stage cannot be authored without, which is the
- * exact shape `content/stages/act1-two-worlds.json` ships and what
- * `docs/CHECKLIST.md` records as "the proof that authoring a stage takes seven
- * fields". The claim has to be proven HERE rather than by that fixture, because
- * M5 grows the fixture past seven fields and the proof must outlive it.
+ * exact shape `content/stages/act1-two-worlds.json` shipped until M5 Wave B and
+ * what `docs/CHECKLIST.md` records as "the proof that authoring a stage takes
+ * seven fields". The claim had to be proven HERE rather than by that fixture,
+ * because Wave B grew it to ten fields — no shipped stage is the floor any more,
+ * and this literal is why the proof outlived the content.
  */
 const minimal: RawStage = {
   id: 'm',
@@ -354,13 +355,20 @@ describe('content/stages', () => {
    * the honest half of M3's validator — it proves the shipped solution runs
    * under the stage's OWN key policy without a single rejection. Asserting it
    * actually WINS needs `rules.ts`, which is Wave C.
+   *
+   * **The policy comes from `stageKeyPolicy`, not from `expandKeySpecs` here.**
+   * It used to be built inline, which was a second copy of `gating.ts`'s rule
+   * missing the half that matters: `ALWAYS_ALLOWED`. Nothing noticed until M5
+   * Wave B, because no gated stage's solution had ever pressed `<Esc>` — so the
+   * first stage to do so failed this test with `<Esc>` "key-locked" while the
+   * schema (which counts `ALWAYS_ALLOWED` as allowed), the shipped session and
+   * `validate:stages` all agreed it was fine. The duplicate was the bug.
    */
   it.each(files)('%s plays its own solution with no key rejected', (file) => {
     const stage = parseStage(JSON.parse(readFileSync(`${dir}/${file}`, 'utf8')));
     const engine = new VimEngine(stage.buffer, stage.cursor, stage.options);
-    if (stage.allowedKeys !== undefined) {
-      engine.setKeyPolicy({ allowed: expandKeySpecs(stage.allowedKeys) });
-    }
+    const policy = stageKeyPolicy(stage);
+    if (policy !== undefined) engine.setKeyPolicy(policy);
     const rejected = engine.feedKeys(stage.solution).filter((e) => e.type === 'KeyRejected');
     expect(rejected).toEqual([]);
     // At rest, so the solution is a whole command and not a half-typed one.

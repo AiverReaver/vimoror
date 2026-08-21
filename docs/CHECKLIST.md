@@ -1444,6 +1444,15 @@ exists because the thing it catches otherwise fails silently and late.
       own `KeyPolicy` and assert **no key rejected and the engine at rest** —
       the honest half of M3's validator. Verified beyond that with a scratch
       probe that all three really do reach their win state.
+      **Superseded for `act1-two-worlds` at M5 Wave B**, which is what that
+      fixture was always for: it is now ten fields, gated, with a beat and an
+      `o`/`O` route, so it is no longer ungated, no longer defaults-only, and no
+      longer the seven-field proof — `schema.test.ts`'s `minimal` literal is
+      (hoisted at Wave A for exactly this). Wave B also found that the
+      "no key rejected" sweep built its own `KeyPolicy` inline instead of calling
+      `stageKeyPolicy`, so it omitted `ALWAYS_ALLOWED` and failed the first time
+      a gated stage's solution pressed `<Esc>`. The duplicate was the bug; it now
+      calls the one authority.
 - [x] Test imports run through `index.ts` rather than the modules directly, so
       the barrel cannot go stale unnoticed (M1 Wave E's lesson).
 
@@ -3604,7 +3613,9 @@ mirror would be a second authority that goes stale — the same argument M4 used
 for refusing a Zod mirror of `EngineSnapshot`.
 
 - [ ] Stages 1–3 authored **in the editor**, proving the whole pipeline without
-      touching code
+      touching code. **Stage 1 done at Wave B** — and "without touching code" is
+      where the plan was wrong rather than optimistic; see Wave B's block for the
+      four files it did not predict.
 - [ ] **Act I covers its own curriculum row.** Measured 2026-08-20 by expanding
       each stage's `teachesKeys` and diffing against the table: Two Worlds
       declares no `teachesKeys` at all and `o`/`O` appear in no shipped solution,
@@ -3612,10 +3623,17 @@ for refusing a Zod mirror of `EngineSnapshot`.
       `F` and `T`** — four keys, not the two the plan claimed. Every gap but
       `o`/`O` is a key `allowedKeys` already permits, so `o`/`O` is the
       substantive hole and the rest are declarations. The per-skill table is in
-      `docs/curriculum.md`.
-- [ ] **Act I's named story beat** — "hello, world" (Act I, `i`) —
-      procrastination. It belongs to `act1-two-worlds`, which today has no
-      `beats` field.
+      `docs/curriculum.md`. **Stage 1's three rows are closed at Wave B**
+      (`teachesKeys: ["ioO", "<Esc>"]`, and both `o` and `O` pressed by the
+      shipped solution); stages 2 and 3 are Wave C's.
+- [x] **Act I's named story beat** — "hello, world" (Act I, `i`) —
+      procrastination. Authored at Wave B on `act1-two-worlds` as `hello-world`,
+      `startling: false`, firing on `buffer-equals ["hello, world"]` — the tick
+      the first insert session closes, which is as close to "on `i`" as a
+      condition can get. Its two mechanical halves (an idle timer that retypes
+      the placeholder, a level dark until lit) are director and renderer features
+      that do not exist and were not faked; `docs/story-bible.md` records what
+      survived and why.
 - [ ] **One `startling: true` beat ships in Act I**, and a new `gentle.spec.ts`
       proves Gentle Mode suppresses it while the non-startling beats survive.
       Restrained per the Acts I–III escalation ceiling: a beat is text with a
@@ -3687,6 +3705,98 @@ for refusing a Zod mirror of `EngineSnapshot`.
       `pnpm test:e2e` untouched by this wave and still 6/6 — Wave A changes no
       content and no literal the specs read.
 
+### Wave B — stage 1, in the editor — **done** (2026-08-20)
+
+- [x] **`act1-two-worlds` authored through the editor**, seven fields to ten.
+      `allowedKeys: ["ioO", "hello,", "later", "<Space>"]` (a real gate — `d`,
+      `x`, `w` and `:` are all locked and rejected in character),
+      `teachesKeys: ["ioO", "<Esc>"]`, par **9 → 18**, solution
+      `ihello, <Esc>olater<Esc>O<Esc>`, win
+      `buffer-equals ["hello, world", "", "later"]`, and the `hello-world` beat.
+      Every field went in through the panels; the export textarea's 735 bytes
+      were written to disk verbatim, and re-opening the file from
+      `content/stages/` re-exports the identical 735 bytes.
+- [x] **Both `o` and `O` are pressed by the solution, not merely permitted** —
+      M5's done-when 2, and the one substantive hole in Act I. The route is three
+      insert sessions with no motion in it at all: `i` writes the greeting, `o`
+      opens the last line, `O` opens the blank between them. `O` is the one of
+      the pair a motionless stage cannot substitute for the other, since nothing
+      else puts a line above the one you are on.
+- [x] **No `lose`, deliberately.** The plan offered one ("a `lose` if the stage
+      wants one") and it was declined: this is the first room in the game, every
+      character of the greeting costs a keystroke, and a `keystrokes-over` budget
+      is enforced on `nomagic`, so a typo would end the run. Recorded as
+      convention 8 in `docs/curriculum.md`.
+- [x] **The recorder could not be driven, and nothing was lost by it.** The
+      browser automation available here cannot synthesise a space keydown — it
+      sends `event.key: ""` — so the playtest could not type `hello, ` and
+      `arm as solution + par` was unreachable. `solution`/`par` went in through
+      the metadata panel instead, which is the same `field-set` action arming
+      writes through (`play-pane.tsx`'s own header says so), and the *check*
+      arming would have run is `replayAtPresets` — which `recorder.ts` documents
+      as `validate:stages`'s loop through the same public API. So
+      `pnpm validate:stages` green at 4/4 is that check, not a substitute for it.
+      The playtest was still used for what it could reach: `d`, `x` and `w` all
+      come back "You have not been given that key yet." at zero keystrokes.
+- [x] **The plan's fact 2 named three E2E files and there are four.**
+      `first-run.spec.ts` hardcodes Two Worlds three times over — `0/9 keys`,
+      the solution key for key, and `9 keys, par 9 — exactly par`, plus the
+      solution again in the 2x-display test. It is the spec that plays stage 1
+      most, and the one the plan's paired-update list omitted.
+- [x] **And the E2E suite is not the only hardcoded consumer — three unit files
+      read the shipped stage too**, which done-when 8's file list does not allow
+      for. All three are now updated, and each was a different kind of coupling:
+      `hints.test.ts` asserted the solution's step list (one step, now three —
+      and the new expectation is stronger, since it shows the hint says
+      `olater<Esc>` rather than a bare `o`); `session.test.ts`'s "a whole insert
+      session is ONE tick" asserted a win from nine keys (now three ticks of
+      9/7/2 against 18); and `apps/editor/src/draft.test.ts` asserted the fixture
+      was **exactly seven fields with no `allowedKeys`** — the one test that
+      really did die when stage 1 grew, which is the half of fact 3's Wave A
+      correction that Wave A missed. Both of its cases now use an inline literal,
+      the same repair Wave A made in `schema.test.ts`.
+- [x] **`session.test.ts`'s `:q`/`:w` test needed an ungated stage and there is
+      no longer one.** `act1-two-worlds` was the corpus's only ungated stage;
+      gating it means every shipped stage locks `:`, which is correct content
+      (Act I teaches modes and motions, not the command line) and would have
+      quietly turned that test into a test that the command line is unreachable.
+      It now builds its own inline ungated stage, since ungated is the property
+      under test rather than something to borrow.
+- [x] **A latent bug in `schema.test.ts`'s corpus sweep, found by being the
+      first to trip it.** "%s plays its own solution with no key rejected" built
+      its `KeyPolicy` as `{ allowed: expandKeySpecs(stage.allowedKeys) }` — a
+      second copy of `gating.ts`'s rule missing `ALWAYS_ALLOWED`. No gated
+      stage's solution had ever pressed `<Esc>`, so nothing noticed until stage 1
+      became one; it then failed with `<Esc>` "key-locked" while the schema, the
+      shipped session and `validate:stages` all agreed the solution was fine. It
+      calls `stageKeyPolicy` now. The duplicate was the bug, not the content.
+- [x] **The beat is asserted in the E2E suite, mid-route.** `first-run.spec.ts`
+      splits the solution at the first `<Esc>` and reads `.dialogue` between the
+      halves, then again at the win to pin that a beat lingers;
+      `save-round-trip.spec.ts` reads it after the reload, where it doubles as
+      proof the buffer really came back. This is the only automated check that a
+      shipped beat reaches the screen at all — `gentle.test.ts` covers the
+      filter, not the render.
+- [x] **Mutation-tested, both new assertions, since both passed first run.**
+      Dropping `runner.tsx`'s `BeatFired → view.beat` wiring fails both specs
+      (so they test the render path, not the session), and re-triggering the beat
+      on the WIN buffer instead of the greeting also fails both (so they test the
+      *timing*, which is what the mid-route split is for). Restored byte-identical
+      after each.
+- [x] **Verified in the browser as well as in the gate.** Screenshotted at 9/18
+      keys with the beat on screen under the canvas, and at the win reading
+      `18 keys, par 18 — exactly par · [*] clean run` with the three-line buffer
+      drawn (`hello, world`, blank, `later`).
+- [x] **Smaller plan inaccuracy, corrected in `M5-PLAN.md`:** its testing section
+      says `pnpm validate:stages` and `pnpm demo` "already read every stage
+      file". `demo` reads none — it drives four fixed engine scenes from
+      `tools/goldens/`, and no content change can affect it.
+- [x] `pnpm test` **1729** green (34 files, unchanged — a new `draft.test.ts`
+      case was written and then deleted as a duplicate of the all-fixtures
+      round-trip loop that already covers a gated stage). `pnpm typecheck` clean,
+      `pnpm validate:stages` 4/4, `pnpm demo` 4/4, `pnpm goldens:verify` zero
+      changed bytes, **`pnpm test:e2e` 6/6 with the new numbers**.
+
 ---
 
 ## M6 — Acts II–VI
@@ -3721,10 +3831,12 @@ stay at 12, and `:w` acceptance becomes Stage 13.
 
 **`docs/story-bible.md` owns each beat's premise and the voice it is written in.**
 The boxes below stay here, because which beats are authored is tracking state.
-None is authored yet: the four beats that ship (two in `act1-word-power`, two in
-`act2-grammar-awakens`) are unnamed atmosphere, not these seven.
+One is authored, at M5 Wave B; the four beats that already shipped (two in
+`act1-word-power`, two in `act2-grammar-awakens`) are unnamed atmosphere, not
+these seven.
 
-- [ ] **"hello, world"** (Act I, `i`) — procrastination
+- [x] **"hello, world"** (Act I, `i`) — procrastination. `act1-two-worlds`'s
+      `hello-world` beat, M5 Wave B.
 - [ ] **"the word that isn't wrong"** (Act II, `c`) — perfectionism; the level is
       *unsolvable* if you try to perfect everything
 - [ ] **"the undo boss"** (Act III, `u`/`<C-r>`) — rumination; you win by

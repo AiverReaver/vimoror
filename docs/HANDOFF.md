@@ -1,4 +1,4 @@
-# HANDOFF — M0 + M1 + M2 + M3 + M4 complete, **M5 Wave A done** (2026-08-20)
+# HANDOFF — M0 + M1 + M2 + M3 + M4 complete, **M5 Waves A–B done** (2026-08-20)
 
 Read this first when continuing work. The plan of record is `MergedPlan.md`;
 the tracking doc is `docs/CHECKLIST.md`; the harness gospel is
@@ -69,9 +69,13 @@ pnpm test:e2e
   **still 1728 at M4 Wave E, which is the expected number**: Wave E's six tests
   are Playwright, run by `pnpm test:e2e`, and vitest's `apps/**/*.test.ts`
   include glob is the whole of what keeps the two suites out of each other's
-  directories (so a new E2E file has to be named `*.spec.ts`). The per-wave
-  arithmetic is in `docs/CHECKLIST.md`. `pnpm validate:stages` reports **4 stage files valid** —
-  the fourth is M3 Wave E's `act1-word-power`, authored in the editor.
+  directories (so a new E2E file has to be named `*.spec.ts`). **1729** at M5
+  Wave A (+1 `schema.test.ts`, the seven-fields-are-required half), and **still
+  1729 at M5 Wave B** — that wave changed eight files and added no test, because
+  everything it touched was an existing literal or an existing fixture choice.
+  The per-wave arithmetic is in `docs/CHECKLIST.md`. `pnpm validate:stages`
+  reports **4 stage files valid** — the fourth is M3 Wave E's `act1-word-power`,
+  authored in the editor.
 
   `pnpm test:fuzz` is separate from the above and NOT yet clean over a full
   10k-sequence run — it's a live differential tool, not a committed-golden
@@ -584,8 +588,58 @@ now an automated gate over all of it. The per-item record is in
 plan** — written before any of it started, the same rule M1–M4 each followed.
 Four waves: the spine (`curriculum.md`, `story-bible.md`), stage 1 in the editor,
 stages 2–3 with Act I's curriculum row closed, then the first `startling` beat in
-Act I and the E2E test that proves Gentle Mode suppresses it. **Wave A is done as
-of 2026-08-20**; its block in `docs/CHECKLIST.md` has the per-item record.
+Act I and the E2E test that proves Gentle Mode suppresses it. **Waves A and B are
+done as of 2026-08-20**; their blocks in `docs/CHECKLIST.md` have the per-item
+record.
+
+**What Wave B shipped.** `act1-two-worlds` went from seven fields to ten, every
+one of them through the editor's panels: a real key gate
+(`["ioO", "hello,", "later", "<Space>"]` — `d`, `x`, `w` and `:` are locked and
+rejected in character), `teachesKeys ["ioO", "<Esc>"]`, par **9 → 18**, the
+solution `ihello, <Esc>olater<Esc>O<Esc>`, a win on
+`buffer-equals ["hello, world", "", "later"]`, and Act I's named story beat
+`hello-world`. **Both `o` and `O` are now pressed by a shipped solution** — M5's
+done-when 2 and the one substantive hole in Act I. The route has no motion in it
+at all: three insert sessions, `i` for the greeting, `o` for the last line, `O`
+for the blank between them, and `O` is the one of the pair a motionless stage
+cannot substitute for the other.
+
+**Wave B's four findings, and the first two change what M5's boundary can be:**
+
+- **The plan's "paired E2E updates" list is short by one spec.**
+  `first-run.spec.ts` plays stage 1 more than any other file — `0/9 keys`, the
+  solution key for key, `9 keys, par 9 — exactly par`, and the solution again in
+  the 2x-display test — and no list in `M5-PLAN.md` mentioned it.
+- **The E2E suite is not the only hardcoded consumer.** Three unit files read the
+  shipped stage and assert on its contents: `hints.test.ts` (the solution's step
+  list), `session.test.ts` (a win from nine keys, plus a `:q`/`:w` test that
+  needed the stage to be **ungated** — it was the corpus's only ungated stage, so
+  gating it left none, and that test now builds its own), and
+  `apps/editor/src/draft.test.ts` (that the fixture is exactly seven fields with
+  no `allowedKeys`). **That last one is the test Wave A said did not exist**: its
+  correction to fact 3 checked `packages/game` and not `apps/editor`, so the
+  silent-deletion risk was real, one directory over. Both of its cases now use an
+  inline literal, the same repair Wave A made in `schema.test.ts`. Eight files
+  changed, not the five done-when 8 allows; the rule that still held is the one
+  worth keeping — **no schema, engine, renderer or editor change.**
+- **A latent bug in `schema.test.ts`'s corpus sweep, tripped for the first time.**
+  Its "plays its own solution with no key rejected" case built the policy inline
+  as `{ allowed: expandKeySpecs(stage.allowedKeys) }`, a second copy of
+  `gating.ts`'s rule missing `ALWAYS_ALLOWED`. No gated stage's solution had ever
+  pressed `<Esc>`, so nothing caught it until stage 1 became one — and it then
+  failed with `<Esc>` "key-locked" while the schema, the shipped session and
+  `validate:stages` all agreed the solution was fine. It calls `stageKeyPolicy`
+  now.
+- **The editor's recorder could not be driven here, and `validate:stages` is
+  exactly what stood in.** The browser automation available in this environment
+  cannot synthesise a space keydown (it delivers `event.key: ""`, which
+  `keyTokenFor` rightly refuses), so the playtest could not type `hello, ` and
+  `arm as solution + par` was unreachable. `solution`/`par` went in through the
+  metadata panel — the same `field-set` action arming writes through — and the
+  check arming would have run is `replayAtPresets`, which `recorder.ts` documents
+  as `validate:stages`'s own loop through the same public API. Anyone authoring
+  the rest of Act I by hand should know the recorder is the better route when a
+  human is at the keyboard, and that nothing about the pipeline is broken.
 
 **Wave A's own three findings, all of which shrink or move later work:**
 
@@ -613,18 +667,23 @@ of 2026-08-20**; its block in `docs/CHECKLIST.md` has the per-item record.
 **Three things the plan established against source that change what M5 is**, and
 the first is the one that will bite anyone who skips the plan:
 
-- **M4's E2E suite is hardcoded to Act I's exact numbers** — `shell.ts:167`
-  seeds `bestKeystrokes: 9` and `2`, the specs assert `par 9 — 2 over`,
-  `par 3 — 1 under` and `par 8 — 37 over`, and the asymmetry spec rests on
-  `act1-word-power`'s authored `keystrokes-over: 20`. So editing any Act I par,
-  solution, buffer or budget turns `pnpm test:e2e` red by construction. M5 has
-  no wave that touches content alone; each stage wave carries its spec update
-  and ends with the gate green.
-- **`act1-two-worlds`'s seven-field thinness is a proof** —
-  `CHECKLIST.md:1438` records it as the proof that authoring a stage takes seven
-  fields. The plan added that no test carried it; **Wave A measured that one
-  already did**, and see the finding above for what was actually missing. Growing
-  stage 1 to teach `i o O` is therefore safe on its own.
+- **M4's E2E suite is hardcoded to Act I's exact numbers** — `shell.ts` seeds
+  the `bestKeystrokes`, the specs assert `par N — M over` verbatim, and the
+  asymmetry spec rests on `act1-word-power`'s authored `keystrokes-over: 20`. So
+  editing any Act I par, solution, buffer or budget turns `pnpm test:e2e` red by
+  construction. M5 has no wave that touches content alone; each stage wave
+  carries its spec update and ends with the gate green. **Wave B measured that
+  this understates the coupling** — `first-run.spec.ts` is a fourth E2E file the
+  plan's list omits, and three unit files read the shipped stage too. See Wave
+  B's findings above; the numbers now in the specs are stage 1's post-Wave-B
+  ones (18/18, and 20 for the reload detour).
+- **`act1-two-worlds`'s seven-field thinness WAS a proof, and is not any more.**
+  `CHECKLIST.md` recorded it as the proof that authoring a stage takes seven
+  fields. Wave A measured that `schema.test.ts` and `gating.test.ts` carried the
+  claim in inline literals, so growing the stage was safe there — and Wave B
+  found `apps/editor/src/draft.test.ts` asserting it against the real file, which
+  Wave A's check had not looked at. Stage 1 is ten fields and gated now;
+  `schema.test.ts`'s `minimal` const is where the seven-field floor lives.
 - **`docs/stage-schema.md` stays unwritten, and is now closed as decided.**
   `schema.ts` is the authority and already comments the four rules an author gets
   wrong (absent-vs-empty `allowedKeys` 402, `teachesKeys ⊆ allowedKeys` 415, the

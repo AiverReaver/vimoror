@@ -18,7 +18,7 @@ const loadStage = (file: string): Stage => parseStage(JSON.parse(readFileSync(jo
 
 const nav = () => loadStage('act1-four-directions.json'); // solution: G$
 const grammar = () => loadStage('act2-grammar-awakens.json'); // solution: di(G
-const insert = () => loadStage('act1-two-worlds.json'); // solution: ihello, <Esc>
+const insert = () => loadStage('act1-two-worlds.json'); // solution: ihello, <Esc>olater<Esc>O<Esc>
 
 describe('solutionPath', () => {
   it('groups by resolved command, not by keystroke', () => {
@@ -30,7 +30,11 @@ describe('solutionPath', () => {
   });
 
   it('a whole insert session is ONE step, exactly as it is one tick', () => {
-    expect(solutionPath(insert()).map((s) => s.keys)).toEqual(['ihello, <Esc>']);
+    // Eighteen keys, three steps — and the hint says the whole insertion rather
+    // than the key that opened it, which is what makes `o` and `O` teachable at
+    // all: a hint of bare `o` would leave the player in insert mode with no idea
+    // what to type.
+    expect(solutionPath(insert()).map((s) => s.keys)).toEqual(['ihello, <Esc>', 'olater<Esc>', 'O<Esc>']);
   });
 });
 

@@ -5,10 +5,10 @@
  * walks note → title → `:play` → select → stage → win entirely without code")
  * and every wave since C has re-clicked by hand. Nothing here reaches into the
  * app: the note is dismissed by its button, the front door is typed at a real
- * `VimEngine`'s command line, and the stage is won with the nine keystrokes its
- * own `solution` field records.
+ * `VimEngine`'s command line, and the stage is won with the eighteen keystrokes
+ * its own `solution` field records.
  *
- * Three assertions earn their place beyond "the flow works":
+ * Four assertions earn their place beyond "the flow works":
  *
  * - **The resources link is checked by `href`, not by its text.** It is a
  *   helpline. A link that reads `findahelpline.com` and points somewhere else is
@@ -18,6 +18,13 @@
  *   Mode on must disable the jump-scare switch, which is `allowsBeat`'s rule
  *   (`startling` needs `jumpScares && !gentle`) made visible. A screen whose
  *   checkboxes render and write nothing would otherwise pass.
+ * - **The story beat is asserted where it FIRES, mid-route.** M5 Wave B authored
+ *   Act I's named beat ("hello, world") on `act1-two-worlds`, triggered by the
+ *   buffer the first insert produces — so the route is split here rather than
+ *   typed in one go, and `.dialogue` is read between the halves. Asserting it
+ *   only at the win would pass on a beat that fired on the wrong tick, or on the
+ *   last one, and this is the sole automated proof that a shipped beat reaches
+ *   the screen at all (`gentle.test.ts` proves the filter, not the render).
  * - **No uncaught exception, and no `.bad`.** `.bad` is where the atlas error
  *   and the engine-throw freeze would print, and `pageerror` catches a draw loop
  *   that throws every frame. Neither stops a session from reaching an outcome —
@@ -94,17 +101,29 @@ test('a fresh profile walks the content note to a first win', async ({ page }) =
   // Normal is the default difficulty, and the header reads it off the session.
   await expect(head).toContainText(':set magic');
   await stageReady(page);
-  await expect(page.locator('.status')).toContainText('· 0/9 keys');
+  await expect(page.locator('.status')).toContainText('· 0/18 keys');
 
-  // `act1-two-worlds`'s own solution, key for key.
+  // `act1-two-worlds`'s own solution, key for key — in the three commands it is
+  // made of, so the beat can be read where it happens. The first nine keys are
+  // one insert session and therefore one tick, which is the tick the beat's
+  // `buffer-equals ["hello, world"]` fires on.
   await play(page, 'ihello, <Esc>');
+  await expect(page.locator('.status')).toContainText('· 9/18 keys');
+  await expect(page.locator('.dialogue')).toContainText('The room was here the whole time, unlit.');
+
+  // `o` then `O`: the two keys no Act I solution used before Wave B.
+  await play(page, 'olater<Esc>O<Esc>');
 
   const outcome = page.locator('.outcome');
   await expect(outcome).toContainText('[+] you are through');
   // Anchored through the separator, so a stray digit cannot satisfy it.
-  await expect(outcome).toContainText('9 keys, par 9 — exactly par');
+  await expect(outcome).toContainText('18 keys, par 18 — exactly par');
   await expect(outcome).toContainText('[*] clean run');
   await expect(page.locator('.bad')).toHaveCount(0);
+  // A beat lingers rather than being cleared by the next key, which is what
+  // makes it readable at all — so it is still on screen at the win, nine
+  // keystrokes and two commands after it fired.
+  await expect(page.locator('.dialogue')).toContainText('called that thinking.');
 
   // The win is recorded and the next room is open — the projection of
   // `progress` that the select screen owns. Scoped to the overlay, because
@@ -178,7 +197,7 @@ test.describe('on a 2x display', () => {
     expect(box.cssWidth).toBe(64 * 9);
 
     // Still playable, which is the half a geometry assertion cannot see.
-    await play(page, 'ihello, <Esc>');
+    await play(page, 'ihello, <Esc>olater<Esc>O<Esc>');
     await expect(page.locator('.outcome')).toContainText('[+] you are through');
   });
 });

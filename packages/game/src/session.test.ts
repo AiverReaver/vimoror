@@ -51,15 +51,19 @@ describe('every shipped fixture wins by its own solution', () => {
 
 describe('the tick', () => {
   it('a whole insert session is ONE tick', () => {
+    // Three insert sessions, three ticks — `i`, `o` and `O` all open one, and
+    // each collapses to a single tick however many characters it carried. The
+    // nine-key one is the reason this test exists: without the collapse it
+    // would be nine.
     const session = new GameSession(loadStage('act1-two-worlds.json'));
-    const events = session.feedKeys('ihello, <Esc>');
+    const events = session.feedKeys('ihello, <Esc>olater<Esc>O<Esc>');
     const ticks = ofType(events, 'Tick');
-    expect(ticks).toHaveLength(1);
-    expect(ticks[0]!.command.keystrokes).toBe(9);
+    expect(ticks).toHaveLength(3);
+    expect(ticks.map((t) => t.command.keystrokes)).toEqual([9, 7, 2]);
     // The SESSION total, not just core's per-command field — a budget that
     // counted commands instead of keystrokes would satisfy every other test.
-    expect(ticks[0]!.keystrokes).toBe(9);
-    expect(session.keystrokes).toBe(9);
+    expect(ticks.map((t) => t.keystrokes)).toEqual([9, 16, 18]);
+    expect(session.keystrokes).toBe(18);
     expect(session.outcome).toEqual({ status: 'won' });
   });
 
@@ -78,7 +82,16 @@ describe('the tick', () => {
   it(':q and :w pass through as host events, not silence', () => {
     // Zero-I/O core delegates save/quit to the host, and they leave no trace
     // in engine state to read back — this stream is their only conduit.
-    const session = new GameSession(loadStage('act1-two-worlds.json'));
+    //
+    // An INLINE ungated stage, not a fixture: `act1-two-worlds` was the corpus's
+    // only ungated stage and M5 Wave B gated it, so every shipped stage now
+    // locks `:` — which is correct content (Act I teaches modes and motions, not
+    // the command line) and would silently turn this into a test that the
+    // command line is unreachable. Ungated is the property under test, so it is
+    // stated here instead of borrowed.
+    const session = new GameSession(
+      parseStage({ id: 'q', act: 1, title: 'Q', buffer: ['x'], par: 1, solution: 'x', win: [{ kind: 'buffer-equals', lines: [''] }] }),
+    );
     const events = session.feedKeys(':q<CR>');
     expect(events).toContainEqual({ type: 'QuitRequested', force: false });
     const saved = session.feedKeys(':w<CR>');

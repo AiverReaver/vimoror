@@ -164,7 +164,7 @@ export const UNLOCKED_THROUGH_ACT1 = {
     audio: { muted: true, volume: 0.4 },
   },
   progress: {
-    'act1-two-worlds': { completed: true, bestKeystrokes: 9, cleanRun: true },
+    'act1-two-worlds': { completed: true, bestKeystrokes: 18, cleanRun: true },
     'act1-four-directions': { completed: true, bestKeystrokes: 2, cleanRun: true },
   },
 } as const;

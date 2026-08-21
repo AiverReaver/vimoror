@@ -60,8 +60,28 @@ describe('a fixture survives import and export unchanged', () => {
 });
 
 describe('exporting the PARSED stage is the failure this model avoids', () => {
+  /**
+   * A defaults-only stage, as a LITERAL rather than a fixture.
+   *
+   * Both cases below used to read `act1-two-worlds.json`, which shipped as
+   * exactly these seven fields and no `allowedKeys` — until M5 Wave B gave it a
+   * key gate, a beat and an `o`/`O` route. **No shipped stage is defaults-only
+   * any more**, and content is free to stop being: the property under test is
+   * the document model's, not the corpus's. `schema.test.ts`'s `minimal` const
+   * is the same literal for the same reason, hoisted there at Wave A.
+   */
+  const authoredSeven = {
+    id: 'seven',
+    act: 1,
+    title: 'Seven',
+    buffer: ['world'],
+    par: 1,
+    solution: 'l',
+    win: [{ kind: 'buffer-equals', lines: [''] }],
+  };
+
   it('bakes in every default the author never wrote', () => {
-    const raw: unknown = JSON.parse(readFixture('act1-two-worlds.json'));
+    const raw: unknown = authoredSeven;
     const authored = Object.keys(raw as object);
     const parsed = Object.keys(JSON.parse(exportStage(parseStage(raw))) as object);
 
@@ -80,7 +100,7 @@ describe('exporting the PARSED stage is the failure this model avoids', () => {
     // The one that changes MEANING rather than verbosity: omitted is ungated,
     // `[]` is rejected outright, and the parse has already collapsed the first
     // into the same `undefined` as everything else.
-    const raw: unknown = JSON.parse(readFixture('act1-two-worlds.json'));
+    const raw: unknown = authoredSeven;
     expect(parseStage(raw).allowedKeys).toBeUndefined();
     expect(Object.keys(JSON.parse(exportStage(parseStage(raw))) as object)).not.toContain('allowedKeys');
   });

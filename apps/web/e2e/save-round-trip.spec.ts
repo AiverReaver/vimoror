@@ -24,12 +24,14 @@
  *    offered back as "resume", and the progress it earned persists instead.
  *
  * **The buffer is asserted by finishing the stage, not by reading the canvas.**
- * `act1-two-worlds` wins on `buffer-equals ["hello, world"]`, and the six keys
- * typed after the reload only produce that line if `helworld` came back — so the
- * win overlay IS the buffer assertion, and a stronger one than any pixel read.
- * `ihel<Esc>` is 5 of the 9 keys and `alo, <Esc>` is the other 6, which is why
- * the finish lands 2 over par rather than at it: the detour through the save
- * costs two keystrokes, exactly as it would for a player who stopped there.
+ * `act1-two-worlds` wins on `buffer-equals ["hello, world", "", "later"]`, and
+ * the keys typed after the reload only produce that first line if `helworld` came
+ * back — so the win overlay IS the buffer assertion, and a stronger one than any
+ * pixel read. `ihel<Esc>` is 5 keys before the save and `alo, <Esc>` plus the
+ * stage's own `olater<Esc>O<Esc>` is 15 after it, so the finish lands on 20
+ * against a par of 18 — **2 over, and the two are nameable**: the `<Esc>` that
+ * closed the half-typed greeting so the run could be stored at rest, and the `a`
+ * that reopened it. Exactly what it would cost a player who stopped there.
  */
 
 import { expect, test } from '@playwright/test';
@@ -52,12 +54,12 @@ test('a mid-stage reload resumes, and the content note stays gone', async ({ pag
   await command(page, ':play');
   await page.getByRole('button', { name: 'Two Worlds' }).click();
   await stageReady(page);
-  await expect(page.locator('.status')).toContainText('· 0/9 keys');
+  await expect(page.locator('.status')).toContainText('· 0/18 keys');
 
-  // Five of the nine keys, and a completed insert — so the buffer is edited and
-  // the engine is back in normal mode.
+  // Five of the eighteen keys, and a completed insert — so the buffer is edited
+  // and the engine is back in normal mode.
   await play(page, 'ihel<Esc>');
-  await expect(page.locator('.status')).toContainText('· 5/9 keys');
+  await expect(page.locator('.status')).toContainText('· 5/18 keys');
   const before = await storedSave(page);
   expect(before.current?.snapshot, 'a stage in flight is stored').toBeDefined();
 
@@ -105,7 +107,7 @@ test('a mid-stage reload resumes, and the content note stays gone', async ({ pag
   // request, and `nomagic` would offer none at all.
   await expect(page.getByRole('button', { name: 'hint', exact: true })).toBeEnabled();
   await stageReady(page);
-  await expect(page.locator('.status')).toContainText('· 5/9 keys');
+  await expect(page.locator('.status')).toContainText('· 5/18 keys');
   await expect(page.locator('.bad')).toHaveCount(0);
   // A resume that could not be honoured is reported rather than hidden, so its
   // absence is worth asserting: this one WAS honoured.
@@ -116,11 +118,15 @@ test('a mid-stage reload resumes, and the content note stays gone', async ({ pag
   const after = await storedSave(page);
   expect(after.current?.snapshot).toEqual(before.current?.snapshot);
 
-  // The buffer came back, proved by the only thing that can prove it.
+  // The buffer came back, proved by the only thing that can prove it — and the
+  // beat is proof of the same thing one command earlier, since it fires on the
+  // buffer the greeting produces and nothing restores it but a restored buffer.
   await play(page, 'alo, <Esc>');
+  await expect(page.locator('.dialogue')).toContainText('The room was here the whole time, unlit.');
+  await play(page, 'olater<Esc>O<Esc>');
   const outcome = page.locator('.outcome');
   await expect(outcome).toContainText('[+] you are through');
-  await expect(outcome).toContainText('11 keys, par 9 — 2 over');
+  await expect(outcome).toContainText('20 keys, par 18 — 2 over');
   await expect(outcome).toContainText('[*] clean run');
 
   // Claim 5.
@@ -128,7 +134,7 @@ test('a mid-stage reload resumes, and the content note stays gone', async ({ pag
   expect(finished.current).toBeUndefined();
   expect(finished.progress['act1-two-worlds']).toEqual({
     completed: true,
-    bestKeystrokes: 11,
+    bestKeystrokes: 20,
     cleanRun: true,
   });
 
@@ -155,7 +161,7 @@ test('the resume finds the right stage, not merely the first one', async ({ page
   await command(page, ':play');
   await page.getByRole('button', { name: 'Two Worlds' }).click();
   await stageReady(page);
-  await play(page, 'ihello, <Esc>');
+  await play(page, 'ihello, <Esc>olater<Esc>O<Esc>');
   await expect(page.locator('.outcome')).toContainText('[+] you are through');
   await page.locator('.outcome').getByRole('button', { name: 'next stage' }).click();
   /**

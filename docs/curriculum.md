@@ -28,7 +28,7 @@ reads.
 
 | Act | Stages | Skills | Authored today |
 |---|---|---|---|
-| **I — The Cold Buffer** | 1 Two Worlds · 2 Four Directions · 3 Word Power | modes, `Esc`, `i o O` · `hjkl 0 ^ $ gg G` + counts · `w b e W B E f F t T ; ,` | all three stages ship; the row is **not** covered — see below |
+| **I — The Cold Buffer** | 1 Two Worlds · 2 Four Directions · 3 Word Power | modes, `Esc`, `i o O` · `hjkl 0 ^ $ gg G` + counts · `w b e W B E f F t T ; ,` | all three ship; **stage 1's cell is closed** as of M5 Wave B, stages 2–3 are Wave C's — see below |
 | **II — The Deletions** | 4 First Blood · 5 The Grammar Awakens · 6 Change & Build · 7 Inventory · 8 Precision Objects | `x X r u C-r` · `d` + composition, `dd D` · `c C s S a I A R` · `y p P`, registers · text objects, `%` | stage 5 only (`act2-grammar-awakens`, declaring `d` and `i(`) |
 | **III — The Recursion** | 9 The Echo · 11 Automation | `.` dot-repeat · `q @ @@`, marks, `C-o C-i` | nothing authored |
 | **IV — The Search** | 12a | `/ ? n N * #` | nothing authored |
@@ -44,14 +44,15 @@ memorisation.
 
 The row above is a claim; this is the measurement. Every cell was produced by
 expanding each stage's `teachesKeys` through `expandKeySpecs` and diffing
-against the skills the row asks for — **measured 2026-08-20**, against the three
-stage files as they ship at M5 Wave A.
+against the skills the row asks for — first **measured 2026-08-20** against the
+three stage files as they shipped at M5 Wave A, and **re-measured the same day**
+after Wave B authored stage 1.
 
 | Skill | Stage | Declared taught by | Permitted by | Status |
 |---|---|---|---|---|
-| modes, `Esc` | 1 Two Worlds | — | ungated (`<Esc>` is never lockable) | undeclared |
-| `i` | 1 Two Worlds | — | ungated | undeclared; the keystroke is claimed by stage 5, see convention 1 |
-| `o` `O` | 1 Two Worlds | — | ungated | undeclared, **and used by no shipped solution** |
+| modes, `Esc` | 1 Two Worlds | `act1-two-worlds` (`<Esc>`) | never lockable, so never listed — convention 3 | **covered at Wave B** |
+| `i` | 1 Two Worlds | `act1-two-worlds` (inside `ioO`) | yes | **covered at Wave B**; the keystroke is also claimed by stage 5, see convention 1 |
+| `o` `O` | 1 Two Worlds | `act1-two-worlds` (inside `ioO`) | yes | **covered at Wave B**, and both are now pressed by the shipped solution `ihello, <Esc>olater<Esc>O<Esc>` |
 | `hjkl` `0` `^` `$` | 2 Four Directions | `act1-four-directions` | yes | covered |
 | `gg` | 2 Four Directions | — | `act1-four-directions` | undeclared |
 | `G` | 2 Four Directions | `act1-four-directions` | yes | covered |
@@ -71,10 +72,14 @@ Two things this measurement changed about what M5 believed:
   `b`, `B`, **`F` and `T`** undeclared. All four are already in `allowedKeys`
   (`wbeWBE`, `fFtT`), so all four are one-line declarations rather than four
   problems.
-- **`o`/`O` is the only substantive hole.** Every other gap is a declaration of
-  a key the stage already permits. No shipped solution presses `o` or `O`
-  (`ihello, <Esc>`, `G$`, `jjf,;www`, `di(G`), so a stage 1 that teaches "modes"
-  demonstrates only `i`.
+- **`o`/`O` was the only substantive hole, and Wave B closed it.** Every other
+  gap is a declaration of a key the stage already permits. At Wave A no shipped
+  solution pressed `o` or `O` (`ihello, <Esc>`, `G$`, `jjf,;www`, `di(G`), so a
+  stage 1 that taught "modes" demonstrated only `i`. Stage 1's route is now
+  `ihello, <Esc>olater<Esc>O<Esc>` — three insert sessions, one per key, par 18
+  — winning on `buffer-equals ["hello, world", "", "later"]`: the greeting by
+  `i`, the last line by `o`, and the blank between them by `O`, which is the one
+  of the pair a stage with no motions cannot substitute for the other.
 
 ## Conventions
 
@@ -102,8 +107,11 @@ Decided once here rather than per stage.
    slack only where a stage has two legitimate routes of different lengths.
    `schema.ts` enforces the floor (par below the solution's keystroke count is
    an error) and no ceiling. Measured: three of the four shipped stages sit on
-   the floor (9/9, 8/8, 4/4) and `act1-four-directions` carries one keystroke of
-   slack (par 3, a two-key solution) for no recorded reason.
+   the floor (18/18, 8/8, 4/4) and `act1-four-directions` carries one keystroke
+   of slack (par 3, a two-key solution) for no recorded reason. Wave B kept
+   stage 1 on the floor when its par moved from 9 to 18, so "at par" still means
+   "played the intended route" — and on an insert stage that is a stronger claim
+   than elsewhere, since every character of the greeting is one of the eighteen.
 5. **Nothing checks content against this table, and nothing will.**
    `pnpm validate:stages` checks `teachesKeys ⊆ allowedKeys` and never reads
    this file. The mapping above is a human check, which is why it is written out
@@ -112,6 +120,25 @@ Decided once here rather than per stage.
    `act2-grammar-awakens` is stage 5 (`d` + composition) and its solution
    `di(` uses a text object, which this table assigns to stage 8. Act II is M6's
    to reconcile; M5 touches Act I only.
+7. **A gate on an insert stage cannot lock the letters it asks for, and the
+   policy is mode-blind.** `KeyPolicy` is checked per keystroke and knows nothing
+   about mode (`state.ts`'s `isPolicyAllowed`), so `act1-two-worlds` permitting
+   the letters of `hello,` and `later` also permits `h`/`l` as motions, `e` as a
+   word motion, `a` as append and `r` as replace-char. That is inherent rather
+   than an oversight: the alternative is `{printable}`, which permits all 95 and
+   gates nothing at all. What the tight list still buys is real — no operators,
+   no counts, no `$`/`^`/`G`/`gg`, and no command line — so it is a floor on what
+   a letter-typing stage can lock, not a reason to stop gating. Two notes for
+   whoever authors the next one: a typed space is `<Space>` in a spec, because a
+   trailing literal space is invisible in the editor's textarea and in review;
+   and writing the specs as the words the stage asks for (`"hello,"`, `"later"`)
+   reads as what it is — six keys and five keys — since a spec has always been
+   keystrokes rather than a command.
+8. **Not every stage needs a `lose`.** `act1-two-worlds` deliberately ships none.
+   It is the first room in the game, every character of the greeting costs a
+   keystroke, and a `keystrokes-over` budget — enforced on `nomagic` — would end
+   the run on a typo. Stages 2 and 3 both carry `keystrokes-over: 20`; stage 1 is
+   the one stage that cannot be lost, and that is content, not an omission.
 
 ## Where the stage format is defined
 

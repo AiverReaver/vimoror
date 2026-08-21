@@ -71,6 +71,24 @@ catch a scoring regression. But it means **M5 has no wave that only touches
 content.** Every stage wave carries its paired spec update, and each wave's
 done-when includes the gate green rather than deferring it to a wrap-up.
 
+> **CORRECTED AT WAVE B — the list above is short by one E2E spec and by three
+> unit files, and the second half breaks done-when 8.** `first-run.spec.ts` is
+> the spec that plays stage 1 most and is missing from every list in this plan:
+> it hardcodes `0/9 keys`, the solution key for key, `9 keys, par 9 — exactly
+> par`, and the solution a second time in the 2x-display test. Worse for the
+> plan's boundary, **the E2E suite is not the only hardcoded consumer.** Three
+> unit files read `content/stages/act1-two-worlds.json` and assert on what is in
+> it: `packages/game/src/hints.test.ts` (the solution's step list),
+> `packages/game/src/session.test.ts` (a win from nine keys, and separately a
+> `:q`/`:w` pass-through that needed the stage to be UNGATED), and
+> `apps/editor/src/draft.test.ts` (that the fixture is exactly seven fields with
+> no `allowedKeys`). So Wave B edited eight files, not five, and done-when 8's
+> "nothing changed outside … and the one test case in `schema.test.ts`" was
+> never achievable. The rule it was reaching for still held and is the one worth
+> keeping: **no schema field, no engine change, no renderer change, no editor
+> change** — every edit outside `content/` and `docs/` was a test literal or a
+> test's fixture choice.
+
 ### 3. Stage 1's thinness is a proof, and no test carries it
 
 `act1-two-worlds.json` is seven fields — `id`, `act`, `title`, `buffer`, `par`,
@@ -108,6 +126,16 @@ before any authoring, and stage 1 is then free.
 > test, while `teachesKeys` losing `.default([])`, `beats` turning `.optional()`,
 > `lose` losing `.default([])` and an eighth required field are all caught by the
 > older one.
+>
+> **AND CORRECTED AGAIN AT WAVE B — one test DID die when stage 1 grew, in the
+> package Wave A did not look in.** `apps/editor/src/draft.test.ts` reads the
+> real fixture and asserts `Object.keys(raw)` equals the seven, and separately
+> that `parseStage(raw).allowedKeys` is `undefined`. Both broke on the first
+> Wave B edit. So fact 3's silent-deletion risk was real after all — it simply
+> lived one directory over from where both the fact and Wave A's correction were
+> looking. Wave B moved both cases to an inline literal, which is the same repair
+> Wave A made in `schema.test.ts`. The lesson is the plan's own, from
+> `HANDOFF.md`: grep, don't count from a doc.
 
 ### 4. Act I does not cover its own curriculum row
 
@@ -252,6 +280,9 @@ flat ordered list of four ids today, and the unlock chain reads its order.
 ### `apps/web/e2e/` — paired updates, never a separate wave
 
 - **`shell.ts`** — the seeded save's `bestKeystrokes` literals.
+- **`first-run.spec.ts`** — added at Wave B, and the omission fact 2's
+  correction is about: `0/9 keys`, the solution key for key, `9 keys, par 9`, and
+  the solution again in the 2x-display test.
 - **`save-round-trip.spec.ts`** — the `ihello, <Esc>` route, both
   `N keys, par N` assertions, the recorded-progress object.
 - **`difficulty-asymmetry.spec.ts`** — only if `act1-word-power`'s par, solution
@@ -298,6 +329,37 @@ flat ordered list of four ids today, and the unlock chain reads its order.
    app with real keystrokes at its new par, `validate:stages` green,
    `pnpm test:e2e` **green with the new numbers**, and the beat visibly fires in
    the runner.
+
+   **Done, 2026-08-20.** Seven fields to ten, every one through the editor's
+   panels: `allowedKeys ["ioO", "hello,", "later", "<Space>"]`,
+   `teachesKeys ["ioO", "<Esc>"]`, par 9 → **18**, solution
+   `ihello, <Esc>olater<Esc>O<Esc>`, win
+   `buffer-equals ["hello, world", "", "later"]`, and the `hello-world` beat on
+   `buffer-equals ["hello, world"]`. The export textarea's 735 bytes went to disk
+   verbatim and the file re-opens to the identical 735. Three insert sessions and
+   no motion at all: `i` writes the greeting, `o` opens the last line, `O` opens
+   the blank between them — and `O` is the one of the pair a motionless stage
+   cannot substitute for the other. No `lose`, deliberately: the first room in
+   the game should not end on a typo, and `keystrokes-over` is enforced on
+   `nomagic`. Gates: `test` 1729, `typecheck` clean, `validate:stages` 4/4,
+   `demo` 4/4, `goldens:verify` zero changed bytes, **`test:e2e` 6/6 with the new
+   numbers**, plus screenshots of the beat at 9/18 and the win at exactly par.
+   Both new E2E assertions mutation-tested two ways each. Three plan errors
+   corrected inline: fact 2's file list (above), fact 3's Wave A correction
+   (above), and `pnpm demo` (under Testing).
+
+   > **ONE THING THIS WAVE COULD NOT DO, and what stood in for it.** The browser
+   > automation available here cannot synthesise a space keydown — it delivers
+   > `event.key: ""`, which `keyTokenFor` correctly refuses — so the editor's
+   > playtest could not be made to type `hello, ` and `arm as solution + par` was
+   > out of reach. `solution` and `par` went in through the metadata panel, which
+   > `play-pane.tsx`'s header already names as where an author edits them, and the
+   > check arming would have run is `replayAtPresets` — which `recorder.ts`
+   > documents as `validate:stages`'s own loop reached through the same public
+   > API. So the 4/4 above IS that check rather than a substitute for it. The
+   > playtest was still used for what it could reach, and earned its keep: `d`,
+   > `x` and `w` each come back "You have not been given that key yet." at zero
+   > keystrokes, which is the key gate verified in character.
 3. **Wave C — stages 2 and 3, and Act I's curriculum row closed.** Declare `gg`
    and counts `1`–`9` on Four Directions, `b` `B` `F` `T` on Word Power (four,
    not two — fact 4's correction), through the editor.
@@ -327,7 +389,16 @@ flat ordered list of four ids today, and the unlock chain reads its order.
 ## Testing
 
 `pnpm validate:stages` and `pnpm demo` already read every stage file, so they
-are the first signal on any authoring change and they run in seconds. Beyond
+are the first signal on any authoring change and they run in seconds.
+
+> **CORRECTED AT WAVE B: `pnpm demo` reads no stage file at all.** `tools/demo.ts`
+> drives four fixed engine scenes (`d2w`, `ci(`, `qa…q@a`, `:%s//g`) whose
+> expected buffers come from the committed goldens; it never touches
+> `content/stages/`, so no content change can turn it red or green.
+> `pnpm validate:stages` is the whole of the first signal — and it is enough,
+> because it replays every solution through a real `GameSession` at all three
+> presets and asserts a win.
+ Beyond
 them, M5's testing is mostly **the gate it must not break**: `pnpm test:e2e`
 green at the end of every wave, not the end of the milestone.
 
@@ -376,7 +447,8 @@ text with a trigger, and that is all Wave D authors. Acts II–VI stay M6.
   recommended: `o`/`O` belong with `i` in the mode-switching stage, and a fourth
   Act I stage changes the curriculum table, the unlock chain and the act
   structure to avoid one test fixture. Fact 3's test is the cheaper half of that
-  trade.
+  trade. **Settled at Wave B: it grew.** `content/campaign.json` is untouched and
+  Act I is still three stages.
 - **Should the E2E specs stop hardcoding par and read it from content?** No, not
   in M5. The literals are why the specs read like a description of the game, and
   a spec that computes its own expectation from the file under test cannot fail
@@ -386,6 +458,9 @@ text with a trigger, and that is all Wave D authors. Acts II–VI stay M6.
   meaning "played the intended route," and spend slack only where a stage has two
   legitimate routes of different lengths. Whichever way, it goes in
   `curriculum.md` as a convention rather than being re-decided per stage.
+  **Settled at Wave B: zero slack**, and it is convention 4 in `curriculum.md`.
+  Stage 1 sits on 18/18, which on an insert stage is a stronger claim than
+  elsewhere — every character of the greeting is one of the eighteen.
 - **Which stage carries the startling beat?** Left to Wave D deliberately, since
   it depends on what the authored prose in Waves B and C actually builds toward.
   The escalation ceiling binds it either way.
