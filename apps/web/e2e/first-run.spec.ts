@@ -23,8 +23,10 @@
  *   buffer the first insert produces — so the route is split here rather than
  *   typed in one go, and `.dialogue` is read between the halves. Asserting it
  *   only at the win would pass on a beat that fired on the wrong tick, or on the
- *   last one, and this is the sole automated proof that a shipped beat reaches
- *   the screen at all (`gentle.test.ts` proves the filter, not the render).
+ *   last one. It was also, until M5 Wave D, the sole automated proof that a
+ *   shipped beat reaches the screen at all; `gentle.spec.ts` now reads
+ *   `.dialogue` mid-route too, and reads it under both comfort settings, which
+ *   is the render half `gentle.test.ts` cannot see.
  * - **No uncaught exception, and no `.bad`.** `.bad` is where the atlas error
  *   and the engine-throw freeze would print, and `pageerror` catches a draw loop
  *   that throws every frame. Neither stops a session from reaching an outcome —

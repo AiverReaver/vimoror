@@ -320,6 +320,16 @@ flat ordered list of four ids today, and the unlock chain reads its order.
 - **new: `gentle.spec.ts`** — Gentle Mode suppresses Act I's startling beat and
   leaves the non-startling ones. The one test M4's suite could not write.
 
+  > **AS SHIPPED AT WAVE D:** two tests over `act1-word-power`, comfort **seeded**
+  > in a local `GENTLE` spread of `UNLOCKED_THROUGH_ACT1` rather than clicked in
+  > the settings screen — `shell.ts` is imported by another spec and is not
+  > edited. Both halves assert a positive string: the single `beat` slot in
+  > `runner.tsx` means a suppressed beat leaves the *previous* one standing, so
+  > the two runs read two different known strings at the same keystroke instead
+  > of one run reading an absence. The one gap that leaves, stated rather than
+  > hidden: `ComfortControls.onChange → setSettings → Runner` is still read by
+  > nothing, since this spec seeds comfort instead of toggling it.
+
 ### `packages/game/src/schema.test.ts`
 
 - The seven-field minimal case from fact 3 — **which already existed.** What
@@ -449,6 +459,17 @@ flat ordered list of four ids today, and the unlock chain reads its order.
    > spec at the Act II stage would prove the filter works without Act I ever
    > carrying a beat worth suppressing, and done-when 5 asks for the beat, not
    > just the coverage.
+
+   > **DONE 2026-09-06.** `still-moving` on `act1-word-power`, `keystrokes-over: 5`,
+   > **first** in the `beats` array — and that position is the one thing this plan
+   > could not have predicted, because it is invisible until two beats share a
+   > tick. `apps/web/e2e/gentle.spec.ts` is two tests, both asserting a positive
+   > string in both directions rather than an absence, and it was mutation-tested
+   > three ways because it passed on its first run. `pnpm test:e2e` 6/6 → 8/8.
+   > Wave C's rule held again: this wave moved no par, solution, buffer, entity or
+   > budget literal, so the six existing specs needed no edit — only a comment in
+   > `first-run.spec.ts` whose claim the new spec falsified. The full record is in
+   > `docs/CHECKLIST.md`'s Wave D block.
 
 ## Testing
 

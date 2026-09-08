@@ -3643,13 +3643,16 @@ for refusing a Zod mirror of `EngineSnapshot`.
       the placeholder, a level dark until lit) are director and renderer features
       that do not exist and were not faked; `docs/story-bible.md` records what
       survived and why.
-- [ ] **One `startling: true` beat ships in Act I**, and a new `gentle.spec.ts`
+- [x] **One `startling: true` beat ships in Act I**, and a new `gentle.spec.ts`
       proves Gentle Mode suppresses it while the non-startling beats survive.
       Restrained per the Acts I–III escalation ceiling: a beat is text with a
       trigger, not a renderer feature. **The E2E hole is narrower than M4 stated**
       — `act2-grammar-awakens` has shipped a `startling: true` beat since M2, so
       the gap is not that no stage authors one but that the E2E suite plays only
-      Act I, where none is authored.
+      Act I, where none is authored. **Closed at Wave D**: `still-moving` on
+      `act1-word-power`, firing on `keystrokes-over: 5`, with `counted` and
+      `third-door-found` as the two non-startling controls that survive both
+      comfort settings. See Wave D's block.
 - [x] **`docs/curriculum.md`** written, owning the reconciled table (moved out of
       this file) plus the skill→stage column that makes the row above measurable;
       **`docs/story-bible.md`** written thin, owning Act I's voice. Both are the
@@ -3901,6 +3904,97 @@ for refusing a Zod mirror of `EngineSnapshot`.
       `pnpm validate:stages` 4/4, `pnpm goldens:verify` zero changed bytes,
       **`pnpm test:e2e` 6/6 unchanged**. `pnpm demo` not cited: it reads no stage
       file, per Wave B's correction to the plan's testing section.
+
+### Wave D — the first startling beat, and the gate that proves it — **done** (2026-09-06)
+
+- [x] **`still-moving` on `act1-word-power`** — Act I's first `startling: true`
+      beat. `"You have stopped noticing it move. It has not stopped."` Two
+      sentences, ten words, the shortest beat in the corpus. Fires on
+      **`keystrokes-over: 5`**, which is keystroke 6 of the stage's own solution
+      `jjf,;www` — measured at all three presets, because `difficulty.ts` filters
+      an unenforced `keystrokes-over` out of `stage.lose` only and never out of
+      `stage.beats`. First use of `keystrokes-over` as a *beat* condition; the
+      four shipped beats before it all used `cursor-on` or `buffer-equals`.
+- [x] **Authored through the editor's own export path**, headlessly rather than
+      through the browser UI, and the substitution is exact rather than close:
+      the beat was spliced into the document and written back through
+      `readDraft` → `exportStage` — the identical call `export-pane.tsx` renders
+      and a save writes. 1602 bytes in, **1814 out, 1814 back on re-open, byte-
+      identical**, `FIELD_ORDER` intact. The script first asserted
+      `exportStage(readDraft(file)) === file` on the untouched fixture, so the
+      only delta in the diff is the beat. Wave C's precedent, one step stronger:
+      byte equality proved rather than a round trip observed.
+- [x] **The beat is FIRST in the array, and that is a fact rather than a
+      preference** — the one thing the plan could not have predicted.
+      `session.ts:302` iterates `stage.beats` in authored order and `runner.tsx`'s
+      reducer is last-write-wins over a single commit, so on any tick where two
+      beats fire the LATER entry owns the single `.dialogue` node. The shipped
+      solution never collides (`counted`@4, `still-moving`@6, `third-door-found`@8,
+      and a fired beat cannot re-fire). But **`jjllf,` — what a player reaches for
+      before they know `f` — fires `counted` and `still-moving` on the same tick**,
+      measured, as does `jjlllf,`. Sting-last there shows the startle to a
+      jump-scares-ON player and hides `counted`'s *it does not close around you*
+      from them, while a Gentle Mode player still reads it: **comfort buying
+      strictly more reassurance**, which is the M3 Wave E inversion rebuilt out of
+      array position instead of out of the flag. Sting-first, `counted` wins every
+      collision and the solution route is unchanged. **Nothing in the schema,
+      `validate:stages` or any test pins the order**, so a future re-order would
+      silently restore the inversion — which is why it is written down twice, here
+      and in `gentle.spec.ts`'s header.
+- [x] **`apps/web/e2e/gentle.spec.ts`** — two tests, and **both assertions are
+      positive in both directions**, which is the design rather than a detail.
+      `viewOf` carries `beat: previous?.beat` forward and nothing clears it, so a
+      suppressed beat does not blank the line — it leaves the previous beat's text
+      standing. At keystroke 6 of one route the authored run reads the sting and
+      the Gentle run reads `counted`: two different known exact strings, no
+      absence assertion carrying the weight. `toHaveCount(0)` was considered and
+      is **unreachable** here; `not.toContainText(STING)` is kept only as the
+      companion to the positive read.
+- [x] **Mutation-tested, per the repo's rule for a test that passes on its first
+      run** — it did, 8/8 first try. Three mutations, each caught:
+      `allowsBeat` → `return true` (Gentle Mode wired to nothing) fails the Gentle
+      test and passes the authored one; the beat's `startling` flipped to `false`
+      fails the Gentle test; and the vacuity guard isolated by moving the
+      assertion point to keystroke 4 while keeping the route complete — **with the
+      `· 6/8 keys` gate removed the Gentle test passes vacuously (1 passed), with
+      it present it fails on that exact line.** The status-line read in front of
+      every `.dialogue` read is therefore load-bearing, not ceremony.
+- [x] **`:set magic` is asserted in the spec, and not as decoration.** Threat
+      cadence is a difficulty dial: on `verymagic` the follower moves at half rate
+      and has not reached the cursor by keystroke 6, so `counted` has not fired
+      and the Gentle side's `.dialogue` is **empty** rather than holding the
+      control. Measured. `UNLOCKED_THROUGH_ACT1` seeds `magic` and the spec
+      asserts the game agreed, so a future change to that fixture fails on the
+      line that names the cause. Never point this file at `verymagic`.
+- [x] **The Gentle Mode contract is satisfied by construction, not by judgment.**
+      `act1-word-power` authors **no `threat-reaches-cursor` lose condition** —
+      only `keystrokes-over: 20` — so the follower cannot affect the outcome on
+      this stage at all, and a beat about it provably carries no information the
+      player needs. That is the strongest form of "a startling beat may never
+      carry information the player needs" available: it is a property of the
+      stage rather than a reading of the prose.
+- [x] **Found and not fixed: `max: 5` is defended by nothing.** The schema's
+      budget floor reads `stage.lose`, its par floor reads `stage.par`, and
+      neither walks `beats` — so a typo'd `max`, or a later route change, would
+      silently orphan the beat and only `gentle.spec.ts` would notice. Related and
+      measured: **`jj43l` wins at 5 keystrokes** (count prefix, all keys already
+      permitted) and skips both `counted` and `still-moving`, so a competent
+      replayer never sees either. Inherent to a keystroke trigger — a beat is not
+      a gate — and recorded rather than chased.
+- [x] **One comment corrected inside the wave's own boundary.**
+      `first-run.spec.ts:26` claimed its mid-route `.dialogue` read was "the sole
+      automated proof that a shipped beat reaches the screen at all". `gentle.spec.ts`
+      falsifies it; the sentence now says so. `apps/web/e2e/` is in bounds.
+- [x] **Nothing outside the boundary was touched.** Two content/spec files
+      (`content/stages/act1-word-power.json`, `apps/web/e2e/gentle.spec.ts`), one
+      comment in `apps/web/e2e/first-run.spec.ts`, and docs. No schema field, no
+      engine change, no renderer change, no editor change — done-when 8 swept.
+- [x] `pnpm typecheck` clean, `pnpm test` **1729** green (34 files, unchanged —
+      `draft.test.ts` and `schema.test.ts` sweep `content/stages/` dynamically, so
+      the edited bytes are picked up with no test edit and no new count),
+      `pnpm validate:stages` 4/4, `pnpm goldens:verify` **zero changed bytes**,
+      and **`pnpm test:e2e` 6/6 → 8/8**. `pnpm demo` 4/4 but not cited as
+      coverage: it reads no stage file.
 
 ---
 

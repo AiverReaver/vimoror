@@ -1,4 +1,4 @@
-# HANDOFF — M0 + M1 + M2 + M3 + M4 complete, **M5 Waves A–B done** (2026-08-20)
+# HANDOFF — M0 through **M5 complete** (2026-09-06)
 
 Read this first when continuing work. The plan of record is `MergedPlan.md`;
 the tracking doc is `docs/CHECKLIST.md`; the harness gospel is
@@ -584,13 +584,54 @@ plus a procedural drone that starts only after a user gesture) — and there is
 now an automated gate over all of it. The per-item record is in
 `docs/CHECKLIST.md`'s five M4 blocks.
 
-**M5 (Act I authored end to end) is in progress, and `docs/M5-PLAN.md` is its
-plan** — written before any of it started, the same rule M1–M4 each followed.
-Four waves: the spine (`curriculum.md`, `story-bible.md`), stage 1 in the editor,
-stages 2–3 with Act I's curriculum row closed, then the first `startling` beat in
-Act I and the E2E test that proves Gentle Mode suppresses it. **Waves A and B are
-done as of 2026-08-20**; their blocks in `docs/CHECKLIST.md` have the per-item
-record.
+**M5 (Act I authored end to end) is DONE as of 2026-09-06** — all four waves
+A–D against `docs/M5-PLAN.md`, written before any of it started, the same rule
+M1–M4 each followed: the spine (`curriculum.md`, `story-bible.md`), stage 1 in
+the editor, stages 2–3 with Act I's curriculum row closed, and the first
+`startling` beat in Act I with the E2E test that proves Gentle Mode suppresses
+it. Every wave's per-item record is in `docs/CHECKLIST.md`. **M6 (Acts II–VI) is
+the next milestone and has no plan yet.**
+
+**What Wave D shipped, and the one fact it found that no plan predicted.**
+`act1-word-power` carries `still-moving` — `"You have stopped noticing it move.
+It has not stopped."`, `startling: true`, firing on `keystrokes-over: 5`, which
+is keystroke 6 of the stage's own solution at all three presets. It is the first
+beat in the corpus to use `keystrokes-over` as a *beat* condition, and it was
+written back through `readDraft` → `exportStage` — the editor's own call — so the
+bytes are byte-identical to a save from the export pane (1814 out, 1814 back).
+`apps/web/e2e/gentle.spec.ts` is the other half: two tests, 6/6 → 8/8.
+
+**The fact: where a startling beat sits in `stage.beats` is a content decision,
+and nothing enforces it.** `session.ts:302` iterates the array in authored order
+and `runner.tsx`'s reducer is last-write-wins over one commit, so on a tick where
+two beats fire the LATER entry owns the single `.dialogue` node. The shipped
+solution never collides — but `jjllf,`, which is what a player reaches for before
+they know `f`, fires `counted` and `still-moving` together at keystroke 6. With
+the startle last, a jump-scares-ON player sees it and never reads `counted`'s
+*it does not close around you*, while a Gentle Mode player does: **comfort buying
+strictly more reassurance**, which is M3 Wave E's inversion rebuilt out of array
+position rather than out of the flag. `still-moving` is therefore FIRST. No
+schema rule, no validator and no test pins that, so it is written in three places
+on purpose — here, `docs/story-bible.md`, and `gentle.spec.ts`'s own header.
+
+Three more Wave D facts worth not rediscovering:
+
+- **`:set magic` is load-bearing in `gentle.spec.ts`.** Threat cadence is a
+  difficulty dial, so on `verymagic` the follower has not reached the cursor by
+  keystroke 6 and `counted` — the control the Gentle run reads — has not fired.
+  The Gentle side's `.dialogue` is then EMPTY rather than holding the control.
+  The spec asserts the preset so a changed fixture fails on the line that names
+  the cause.
+- **The status-line read in front of every `.dialogue` read is the vacuity
+  guard.** Proved by mutation rather than asserted: with the assertion point
+  moved to keystroke 4 and the route left complete, removing `· 6/8 keys` makes
+  the Gentle test **pass** — it reads a line that was never suppressed because
+  the beat had not fired yet.
+- **`max: 5` is defended by nothing.** The schema's budget floor reads
+  `stage.lose` and its par floor reads `stage.par`; neither walks `beats`. A
+  typo'd `max` silently orphans the beat and only `gentle.spec.ts` notices. And
+  `jj43l` wins the stage in 5 keystrokes, skipping both beats — inherent to a
+  keystroke trigger, since a beat is not a gate.
 
 **What Wave B shipped.** `act1-two-worlds` went from seven fields to ten, every
 one of them through the editor's panels: a real key gate

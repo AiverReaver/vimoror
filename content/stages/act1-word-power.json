@@ -65,6 +65,15 @@
   ],
   "beats": [
     {
+      "id": "still-moving",
+      "text": "You have stopped noticing it move. It has not stopped.",
+      "startling": true,
+      "on": {
+        "kind": "keystrokes-over",
+        "max": 5
+      }
+    },
+    {
       "id": "counted",
       "text": "You pass straight through it. It does not close around you. It only follows.",
       "startling": false,

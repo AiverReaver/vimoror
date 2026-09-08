@@ -157,16 +157,33 @@ filtered by either switch — the story is not the thing being disabled.
 
 Measured 2026-08-20: **`act2-grammar-awakens` already ships one
 `startling: true` beat** (`aside-removed`), so it is not true that no shipped
-stage authors one. Act I ships none — that is what M5 Wave D authors — and the
-E2E suite plays only the three Act I stages, so **nothing in it is ever
-suppressed** and `gentle.test.ts` remains the only place the filter actually
-removes a beat.
+stage authors one. Act I shipped none, and the E2E suite plays only the three
+Act I stages, so nothing in it was ever suppressed and `gentle.test.ts` was the
+only place the filter actually removed a beat.
+
+**Closed at M5 Wave D (2026-09-06).** Act I ships one: **`still-moving` on
+`act1-word-power`**, firing on `keystrokes-over: 5`, and `apps/web/e2e/gentle.spec.ts`
+is where the filter is now seen removing a beat from a screen rather than from a
+predicate. One authoring fact came out of it that belongs here rather than only
+in the checklist: **where a startling beat sits in a stage's `beats` array is a
+content decision.** Beats emit in authored order and the runner keeps one line,
+so on a tick where two fire the later entry wins it — and a startling beat placed
+after a reassuring one hides the reassurance from exactly the player who did not
+ask for comfort. Put the startling beat FIRST.
 
 Wave B moved one thing here without closing that hole: `act1-two-worlds`'s
 `hello-world` beat is now asserted **in the E2E suite** (`first-run.spec.ts`
 reads `.dialogue` mid-route, and `save-round-trip.spec.ts` reads it after the
 reload), so the suite now proves a shipped beat *reaches the screen*. It still
 proves nothing about suppression, because a non-startling beat is never filtered
-by either switch. Wave D's `gentle.spec.ts` is the other half, and this beat is
-the one it will use as the control: the startling beat disappears, this one does
-not.
+by either switch.
+
+**And the control is not that beat, which is where this paragraph was wrong.**
+`act1-two-worlds` authors no `entities`, so `cursor-on` and `threat-reaches-cursor`
+are rejected there at parse time, and a `buffer-equals` beat firing mid-route
+would overwrite the `.dialogue` that three existing assertions already read. The
+controls are **`counted` and `third-door-found` on `act1-word-power`** — both
+already shipped, both `startling: false`, both on the drivable route the startling
+beat was authored onto. `act1-two-worlds` is also the one Act I stage browser
+automation cannot play at all: a synthesised space arrives as `{key: "", code: ""}`,
+so `hello,world` never gets its space.
