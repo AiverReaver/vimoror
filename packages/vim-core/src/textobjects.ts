@@ -23,6 +23,11 @@
  * it: `yaW` on a whitespace-only line aborts in both, and real Vim leaves the
  * cursor on the line's last character while this engine left it at column zero.
  * See `wordObject`.
+ *
+ * A walk that crosses onto an EMPTY line, though, does not abort at all: an
+ * empty line is a one-character "word" of its own, so `endWord`'s `empty`
+ * argument (M6 Wave A, also triaged 2026-08-18) stops the walk there instead
+ * of treating the line's NUL as one more blank to skip past. See `endWord`.
  */
 
 import {
@@ -30,6 +35,7 @@ import {
   charAt,
   charClass,
   comparePos,
+  isEmptyLine,
   lastLine,
   lineAt,
   nextPos,
@@ -72,7 +78,10 @@ export function textObject(lines: Lines, cursor: Pos, kind: ObjectKind, obj: str
     const r = quoteObject(lines, cursor, obj, include);
     return r === null ? notFound : { range: r };
   }
-  if (obj === 'p') return { range: paragraphObject(lines, cursor, include) };
+  if (obj === 'p') {
+    const r = paragraphObject(lines, cursor, include, count);
+    return r === null ? notFound : { range: r };
+  }
   if (obj === 't') {
     const r = tagObject(lines, cursor, include, count);
     return r === null ? notFound : { range: r };
@@ -113,8 +122,19 @@ function backInLine(lines: Lines, p: Pos, big: boolean): Pos {
  * that `e` does not. With `stop`, a cursor already inside a run ends at THAT
  * run's end instead of running on to the next word's — which is the whole reason
  * `diw` on the `.` of `foo.bar` takes one character and not `.bar`.
+ *
+ * `empty` is `current_word`'s other argument — both of its calls pass TRUE for
+ * it, unlike `stop` which only its own logic varies. It makes the forward
+ * whitespace-skip loop stop DEAD on an empty line's NUL (col 0 of a line whose
+ * text is empty) via Vim's `goto finished`, which — critically — SKIPS the
+ * overshoot `dec_cursor()` at the bottom of the function: an empty line is a
+ * one-character-wide "word" that the walk lands ON, not past. Without this,
+ * `endWord` treated the NUL as one more blank and kept walking, so `yaW` on
+ * `['   ', '']` ran off the end of the buffer and aborted where real Vim finds
+ * the empty line, stops there, and yanks charwise across both lines (measured
+ * in the 2026-08-18 triage, fixed in M6 Wave A).
  */
-function endWord(lines: Lines, from: Pos, big: boolean, stop: boolean): Pos | null {
+function endWord(lines: Lines, from: Pos, big: boolean, stop: boolean, empty: boolean): Pos | null {
   let cur = from;
   const sclass = charClass(charAt(lines, cur), big);
 
@@ -132,12 +152,26 @@ function endWord(lines: Lines, from: Pos, big: boolean, stop: boolean): Pos | nu
   if (first.ret === -1) return null;
   cur = first.pos;
 
+  // Set when the walk stops via `goto finished` — landing ON an empty line
+  // rather than overshooting past a word and stepping back.
+  let landedOnEmpty = false;
+
   if (charClass(charAt(lines, cur), big) === sclass && sclass !== CHAR_BLANK) {
     if (!skip(sclass)) return null;
   } else if (!stop || sclass === CHAR_BLANK) {
-    if (!skip(CHAR_BLANK)) return null;
-    if (!skip(charClass(charAt(lines, cur), big))) return null;
+    while (charClass(charAt(lines, cur), big) === CHAR_BLANK) {
+      if (empty && cur.col === 0 && isEmptyLine(lines, cur.line)) {
+        landedOnEmpty = true;
+        break;
+      }
+      const s = incPos(lines, cur);
+      if (s.ret === -1) return null;
+      cur = s.pos;
+    }
+    if (!landedOnEmpty && !skip(charClass(charAt(lines, cur), big))) return null;
   }
+
+  if (landedOnEmpty) return cur;
 
   // Vim overshoots by one and steps back — a plain `dec_cursor`, not `decl`.
   const back = decPos(lines, cur);
@@ -189,7 +223,7 @@ function wordObject(lines: Lines, cursor: Pos, include: boolean, big: boolean, c
 
   const extend = (from: Pos): Pos | null => {
     const cls = charClass(charAt(lines, from), big);
-    if ((cls === CHAR_BLANK) === include) return endWord(lines, from, big, true);
+    if ((cls === CHAR_BLANK) === include) return endWord(lines, from, big, true, true);
     return beforeNextWord(lines, from, big);
   };
 
@@ -220,11 +254,25 @@ function wordObject(lines: Lines, cursor: Pos, include: boolean, big: boolean, c
   // meant literally. The cursor, however, still lands wherever the failed
   // walk got to (same probe) rather than staying put — `abortCursor` carries
   // that back to the caller instead of a plain `{ range: null }`.
+  //
+  // That landing is `lastBufferPos(lines)`, same as the first walk's failure
+  // above, and NOT simply `next`/`end` — the same invariant applies at every
+  // step of the loop, not only the first: `extend` can only fail through
+  // `endWord`, whose OWN first move is an unconditional `incPos`, so ANY
+  // failure anywhere in this loop means the internal walk was already sitting
+  // on the buffer's true last position at the moment it gave up, however many
+  // real characters or empty lines it walked through to get there. `next`
+  // itself only coincides with that position when the failing call happens to
+  // fail on its very first step (true for `9diw`'s pinned golden, which is why
+  // the bug hid until M6 Wave A's `2aW`/`3aW`-across-empty-lines goldens made
+  // the walk succeed past a FIRST empty line and fail one line further out,
+  // exposing `next` as stale — measured against real Vim, whose cursor still
+  // lands on the buffer's actual last character, not the loop's start point).
   for (let n = 1; n < count; n += 1) {
     const next = nextPos(lines, end);
-    if (next === null) return { range: null, abortCursor: end };
+    if (next === null) return { range: null, abortCursor: lastBufferPos(lines) };
     const further = extend(next);
-    if (further === null) return { range: null, abortCursor: next };
+    if (further === null) return { range: null, abortCursor: lastBufferPos(lines) };
     end = further;
   }
 
@@ -419,30 +467,79 @@ function isBlankLine(lines: Lines, line: number): boolean {
 }
 
 /**
- * `ip` / `ap`. A paragraph object is always linewise. `ip` is the run of lines
- * matching the cursor line's kind — all blank, or all non-blank — so it is a
- * real object on a run of blank lines too. `ap` adds the run that FOLLOWS, or
- * the run before it when the cursor's run ends the buffer.
+ * `ip` / `ap`, ported from Vim's `current_par` (textobject.c). Always linewise.
+ * `startPS` (nroff macros / a form-feed in column 0, `'paragraphs'`/`'sections'`)
+ * also bounds a paragraph in real Vim; this engine doesn't implement it, so
+ * every `startPS(...)` check in the source is simply dropped here — same
+ * scope line the rest of this file already draws around section objects
+ * (`type === 'S'`, "not implemented"). `current_par`'s "visual area is more
+ * than one line: extend it" branch (`goto extend`, triggered only when a
+ * SELECTION already spans several lines before `ip`/`ap` runs again) is a
+ * separate, still-open gap: this function only ports the main path, which is
+ * also exactly what a fresh `v`/`V` single-line selection hits — measured
+ * against real Vim, `v2ip`/`V3ap` from a one-line selection take the same
+ * branch as normal-mode `2dip`/`3dap`, so the caller in `state.ts` needs no
+ * visual-specific code for a counted object to work there.
+ *
+ * A count that cannot be satisfied FAILS the whole object — `null`, same as
+ * "no such object" — and, measured with a scratch probe, real Vim's
+ * `current_par` returns before ever touching `curwin->w_cursor` on that path,
+ * so (unlike the counted `iw`/`aw` overshoot) there is no `abortCursor` here:
+ * the failed command leaves the cursor exactly where it started.
  */
-function paragraphObject(lines: Lines, cursor: Pos, include: boolean): OperatorRange {
-  const blank = isBlankLine(lines, cursor.line);
+function paragraphObject(lines: Lines, cursor: Pos, include: boolean, count: number): OperatorRange | null {
+  const lastIdx = lastLine(lines);
+  const whiteInFront = isBlankLine(lines, cursor.line);
 
-  let first = cursor.line;
-  while (first > 0 && isBlankLine(lines, first - 1) === blank) first -= 1;
-  let last = cursor.line;
-  while (last < lastLine(lines) && isBlankLine(lines, last + 1) === blank) last += 1;
+  // Walk back to the start of the run the cursor sits in (blank or non-blank).
+  let startIdx = cursor.line;
+  while (startIdx > 0) {
+    if (whiteInFront ? !isBlankLine(lines, startIdx - 1) : isBlankLine(lines, startIdx - 1)) break;
+    startIdx -= 1;
+  }
 
-  if (include) {
-    if (last < lastLine(lines)) {
-      const nextKind = isBlankLine(lines, last + 1);
-      while (last < lastLine(lines) && isBlankLine(lines, last + 1) === nextKind) last += 1;
-    } else if (first > 0) {
-      const prevKind = isBlankLine(lines, first - 1);
-      while (first > 0 && isBlankLine(lines, first - 1) === prevKind) first -= 1;
+  // `end_lnum` starts one line short of the run's own end — Vim's initial
+  // "move past the end of any white lines" walk only actually advances when
+  // the run itself is blank; for a non-blank run it degenerates to `start - 1`
+  // and the first loop iteration below immediately walks it back out again.
+  let endIdx = startIdx;
+  while (endIdx <= lastIdx && isBlankLine(lines, endIdx)) endIdx += 1;
+  endIdx -= 1;
+
+  let i = count;
+  if (!include && whiteInFront) i -= 1;
+
+  // Each iteration adds one more "unit": for `ip` that alternates between a
+  // blank run and a non-blank run (`do_white` remembers which comes next);
+  // for `ap` it is unconditionally a paragraph plus the blank run after it.
+  while (i !== 0) {
+    i -= 1;
+    if (endIdx === lastIdx) return null; // count overshoots what the buffer has — FAIL, no partial object.
+
+    const doWhite = !include && isBlankLine(lines, endIdx + 1);
+
+    if (include || !doWhite) {
+      endIdx += 1;
+      while (endIdx < lastIdx && !isBlankLine(lines, endIdx + 1)) endIdx += 1;
+    }
+
+    // `ap` starting on a blank run stops right after the FIRST paragraph the
+    // count adds, without also swallowing the blank run that follows it.
+    if (i === 0 && whiteInFront && include) break;
+
+    if (include || doWhite) {
+      while (endIdx < lastIdx && isBlankLine(lines, endIdx + 1)) endIdx += 1;
     }
   }
 
-  return { kind: 'linewise', firstLine: first, lastLine: last };
+  // `ap` with no trailing blank run to take (the paragraph runs to the end of
+  // the buffer) takes leading blank lines instead, unless the object started
+  // on a blank run itself (which already grew backward, above).
+  if (!whiteInFront && !isBlankLine(lines, endIdx) && include) {
+    while (startIdx > 0 && isBlankLine(lines, startIdx - 1)) startIdx -= 1;
+  }
+
+  return { kind: 'linewise', firstLine: startIdx, lastLine: endIdx };
 }
 
 // --- tags -------------------------------------------------------------------

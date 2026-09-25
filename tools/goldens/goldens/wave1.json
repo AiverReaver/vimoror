@@ -3246,6 +3246,529 @@
     }
   },
   {
+    "id": "wave1/counted-undo-lands-on-last-hop",
+    "buffer": [
+      "aaa",
+      "bbb",
+      "ccc"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xjxjx2u",
+    "groups": [
+      "x",
+      "j",
+      "x",
+      "j",
+      "x",
+      "2u"
+    ],
+    "note": "Three grouped edits on three different lines, then 2u. The cursor lands on line 2 — the SECOND hop's changeStart — not line 3 (the first hop) or line 1 (a full undo). Confirms counted undo replays single hops in sequence rather than jumping straight to a target node.",
+    "encodedKeys": "xjxjx2u",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "c"
+        },
+        "-": {
+          "type": "v",
+          "text": "c"
+        }
+      },
+      "buffer": [
+        "aa",
+        "bbb",
+        "ccc"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-exact-count",
+    "buffer": [
+      "aaa",
+      "bbb",
+      "ccc"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xjxjx3u",
+    "groups": [
+      "x",
+      "j",
+      "x",
+      "j",
+      "x",
+      "3u"
+    ],
+    "note": "Same three edits, but 3u — the exact count fully undoes all of them.",
+    "encodedKeys": "xjxjx3u",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "c"
+        },
+        "-": {
+          "type": "v",
+          "text": "c"
+        }
+      },
+      "buffer": [
+        "aaa",
+        "bbb",
+        "ccc"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-overshoot",
+    "buffer": [
+      "aaa",
+      "bbb"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xjx5u",
+    "groups": [
+      "x",
+      "j",
+      "x",
+      "5u"
+    ],
+    "note": "Only two undoable changes exist; 5u overshoots. Real Vim's u_doit undoes what it can (both) and beeps for the rest rather than failing the whole command — no declared Vim error here, just the ordinary \"ran out of undo\" beep once the two available hops are spent.",
+    "encodedKeys": "xjx5u",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "b"
+        },
+        "-": {
+          "type": "v",
+          "text": "b"
+        }
+      },
+      "buffer": [
+        "aaa",
+        "bbb"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-redo-overshoot",
+    "buffer": [
+      "aaa",
+      "bbb"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xjxuu5<C-r>",
+    "groups": [
+      "x",
+      "j",
+      "x",
+      "u",
+      "u",
+      "5<C-r>"
+    ],
+    "note": "Same shape as the overshoot above, mirrored for <C-r> past the newest change.",
+    "encodedKeys": "xjxuu5\u0012",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "b"
+        },
+        "-": {
+          "type": "v",
+          "text": "b"
+        }
+      },
+      "buffer": [
+        "aa",
+        "bb"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-redo-exact-count",
+    "buffer": [
+      "aaa",
+      "bbb",
+      "ccc"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xjxjxuuu2<C-r>",
+    "groups": [
+      "x",
+      "j",
+      "x",
+      "j",
+      "x",
+      "u",
+      "u",
+      "u",
+      "2<C-r>"
+    ],
+    "encodedKeys": "xjxjxuuu2\u0012",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "c"
+        },
+        "-": {
+          "type": "v",
+          "text": "c"
+        }
+      },
+      "buffer": [
+        "aa",
+        "bb",
+        "ccc"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-redo-branched-tree",
+    "buffer": [
+      "xxxxxxxx"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xxxuuxxuu2<C-r>",
+    "groups": [
+      "x",
+      "x",
+      "x",
+      "u",
+      "u",
+      "x",
+      "x",
+      "u",
+      "u",
+      "2<C-r>"
+    ],
+    "note": "Undo twice, make a NEW edit (forking the tree), undo twice again, then 2<C-r>. Confirms counted redo follows the LAST-created child at each hop — the new branch, not the original one it replaced — landing on 'xxxxx' (5 x's) rather than re-walking the abandoned branch.",
+    "encodedKeys": "xxxuuxxuu2\u0012",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "x"
+        },
+        "-": {
+          "type": "v",
+          "text": "x"
+        }
+      },
+      "buffer": [
+        "xxxxx"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-keeps-dot",
+    "buffer": [
+      "aaaaaa"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xxx2u.",
+    "groups": [
+      "x",
+      "x",
+      "x",
+      "2u",
+      "."
+    ],
+    "note": "u/<C-r> are NEVER_RECORDED for dot-repeat by design; a counted 2u must not clobber it either. `.` after 2u still repeats the x that ran before the undo, landing on 4 a's (6 - one x from before the undo - one x from `.`).",
+    "encodedKeys": "xxx2u.",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "aaaa"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-overshoot-keeps-dot",
+    "buffer": [
+      "aaaaaa"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xx5u.",
+    "groups": [
+      "x",
+      "x",
+      "5u",
+      "."
+    ],
+    "note": "Same non-clobbering, this time after an overshooting (beeped) undo.",
+    "encodedKeys": "xx5u.",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "aaaaa"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-ignores-register",
+    "buffer": [
+      "aaaaaa"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xxx\"a3u",
+    "groups": [
+      "x",
+      "x",
+      "x",
+      "\"a3u"
+    ],
+    "note": "Vim's nv_kundo/nv_redo (normal.c) pass only cap->count1 to u_undo — never a register. \"a3u behaves exactly like 3u, register untouched.",
+    "encodedKeys": "xxx\"a3u",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "aaaaaa"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-halts-macro-on-total-overshoot",
+    "buffer": [
+      "abcdefgh"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xxxqa3uxqu@a",
+    "groups": [
+      "x",
+      "x",
+      "x",
+      "qa3uxq",
+      "u",
+      "@a"
+    ],
+    "note": "Record \"3ux\" while 3 changes are undoable (so 3u fully succeeds during recording and the trailing x is genuinely captured), then undo once more outside the macro so NONE are left, and replay with @a. The 3u inside the replay has nothing to undo and beeps — MACRO_HALT_EXEMPT does not cover nothing-to-undo, so the macro halts there and the recorded x never runs: the buffer stays at 8 characters, not 7.",
+    "encodedKeys": "xxxqa3uxqu@a",
+    "expect": {
+      "registers": {
+        "a": {
+          "type": "v",
+          "text": "3ux"
+        },
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "abcdefgh"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-halts-macro-on-partial-overshoot",
+    "buffer": [
+      "abcdefgh"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xxxxxqa5uxqxxxuu@a",
+    "groups": [
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "qa5uxq",
+      "x",
+      "x",
+      "x",
+      "u",
+      "u",
+      "@a"
+    ],
+    "note": "Same halt, but this time the replay's 5u is a GENUINE partial overshoot (two of five hops succeed before it beeps), not a total failure from zero. The macro still halts before its recorded x: the partial undo lands the buffer back at 8 characters and stops there.",
+    "encodedKeys": "xxxxxqa5uxqxxxuu@a",
+    "expect": {
+      "registers": {
+        "a": {
+          "type": "v",
+          "text": "5ux"
+        },
+        "\"": {
+          "type": "v",
+          "text": "d"
+        },
+        "-": {
+          "type": "v",
+          "text": "d"
+        }
+      },
+      "buffer": [
+        "abcdefgh"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/counted-undo-total-failure-keeps-cursor",
+    "buffer": [
+      "aaaa",
+      "bbbb",
+      "cccc"
+    ],
+    "cursor": [
+      2,
+      3
+    ],
+    "keys": "3u",
+    "groups": [
+      "3u"
+    ],
+    "note": "3u with an entirely empty undo history (no prior group even attempts a change) fails outright, same as uncounted u — and, measured, leaves the cursor exactly where it was rather than moving it anywhere.",
+    "encodedKeys": "3u",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "aaaa",
+        "bbbb",
+        "cccc"
+      ],
+      "cursor": [
+        2,
+        3
+      ],
+      "error": "",
+      "curswant": 3
+    }
+  },
+  {
     "id": "wave1/count-zero-is-motion",
     "buffer": [
       "alpha beta"
@@ -3424,6 +3947,120 @@
       },
       "buffer": [
         "bcdef"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/Z-then-invalid-is-a-noop",
+    "buffer": [
+      "abcde"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "Zxx",
+    "groups": [
+      "Zx",
+      "x"
+    ],
+    "note": "`nv_Zet`'s `default: clearopbeep` — any second key but Z or Q is an invalid command, both keys consumed, nothing touched. The trailing `x` in its own group (detail 9: a beep aborts the rest of a feedkeys group) lands exactly where a bare `x` from the start would, proving `Zx` itself did nothing at all.",
+    "encodedKeys": "Zxx",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "bcde"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/Z-esc-is-also-invalid",
+    "buffer": [
+      "abcde"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "Z<Esc>x",
+    "groups": [
+      "Z<Esc>",
+      "x"
+    ],
+    "note": "Unlike `f`/`r`/`/`/`di(`'s own second-character wait, `<Esc>` is NOT special-cased inside `nv_Zet` — its `switch (cap->nchar)` has no `<Esc>` case, so `Z<Esc>` falls to the same `default: clearopbeep` as any other wrong key. Measured identical to `wave1/Z-then-invalid-is-a-noop`.",
+    "encodedKeys": "Z\u001bx",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "bcde"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "wave1/d-Z-does-not-wait-for-a-second-key",
+    "buffer": [
+      "abcde"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "dZx",
+    "groups": [
+      "dZ",
+      "x"
+    ],
+    "note": "NV_NCH_NOP: Z waits for a second character only when no operator is pending. With `d` pending, `checkclearopq` fires on `Z` ITSELF — `normal_cmd_needs_more_chars` is false once `op_type != OP_NOP` — so `d` and `Z` together beep and clear the operator having consumed only two keys, and the trailing `x` (a separate group, same reason as above) starts over as its own fresh command. Measured identical to `wave1/Z-then-invalid-is-a-noop`: the operator left nothing behind.",
+    "encodedKeys": "dZx",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "bcde"
       ],
       "cursor": [
         1,

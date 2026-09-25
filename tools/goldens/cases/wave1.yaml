@@ -504,6 +504,103 @@ cases:
     cursor: [1, 1]
     keys: ['x', 'x', 'u', '<C-r>', 'u']
 
+  # --- counted u <C-r> --------------------------------------------------------
+  # M6 Wave A: `doUndo`/`doRedo` used to ignore any count (`3u` undid exactly
+  # once), which teaches muscle memory real Vim will refuse to honor. Vim's
+  # `u_doit` (undo.c) loops a single-step undo/redo `count` times, applying
+  # each hop's OWN cursor rule in turn — the cases below pin the shape of
+  # that, measured with a scratch probe against real Vim 9.1 before any code
+  # changed, not assumed from the plan doc.
+  - id: wave1/counted-undo-lands-on-last-hop
+    note: >-
+      Three grouped edits on three different lines, then 2u. The cursor lands
+      on line 2 — the SECOND hop's changeStart — not line 3 (the first hop) or
+      line 1 (a full undo). Confirms counted undo replays single hops in
+      sequence rather than jumping straight to a target node.
+    buffer: ['aaa', 'bbb', 'ccc']
+    cursor: [1, 1]
+    keys: ['x', 'j', 'x', 'j', 'x', '2u']
+  - id: wave1/counted-undo-exact-count
+    note: Same three edits, but 3u — the exact count fully undoes all of them.
+    buffer: ['aaa', 'bbb', 'ccc']
+    cursor: [1, 1]
+    keys: ['x', 'j', 'x', 'j', 'x', '3u']
+  - id: wave1/counted-undo-overshoot
+    note: >-
+      Only two undoable changes exist; 5u overshoots. Real Vim's u_doit
+      undoes what it can (both) and beeps for the rest rather than failing
+      the whole command — no declared Vim error here, just the ordinary
+      "ran out of undo" beep once the two available hops are spent.
+    buffer: ['aaa', 'bbb']
+    cursor: [1, 1]
+    keys: ['x', 'j', 'x', '5u']
+  - id: wave1/counted-redo-overshoot
+    note: Same shape as the overshoot above, mirrored for <C-r> past the newest change.
+    buffer: ['aaa', 'bbb']
+    cursor: [1, 1]
+    keys: ['x', 'j', 'x', 'u', 'u', '5<C-r>']
+  - id: wave1/counted-redo-exact-count
+    buffer: ['aaa', 'bbb', 'ccc']
+    cursor: [1, 1]
+    keys: ['x', 'j', 'x', 'j', 'x', 'u', 'u', 'u', '2<C-r>']
+  - id: wave1/counted-redo-branched-tree
+    note: >-
+      Undo twice, make a NEW edit (forking the tree), undo twice again, then
+      2<C-r>. Confirms counted redo follows the LAST-created child at each
+      hop — the new branch, not the original one it replaced — landing on
+      'xxxxx' (5 x's) rather than re-walking the abandoned branch.
+    buffer: 'xxxxxxxx'
+    cursor: [1, 1]
+    keys: ['x', 'x', 'x', 'u', 'u', 'x', 'x', 'u', 'u', '2<C-r>']
+  - id: wave1/counted-undo-keeps-dot
+    note: >-
+      u/<C-r> are NEVER_RECORDED for dot-repeat by design; a counted 2u must
+      not clobber it either. `.` after 2u still repeats the x that ran before
+      the undo, landing on 4 a's (6 - one x from before the undo - one x from `.`).
+    buffer: 'aaaaaa'
+    cursor: [1, 1]
+    keys: ['x', 'x', 'x', '2u', '.']
+  - id: wave1/counted-undo-overshoot-keeps-dot
+    note: Same non-clobbering, this time after an overshooting (beeped) undo.
+    buffer: 'aaaaaa'
+    cursor: [1, 1]
+    keys: ['x', 'x', '5u', '.']
+  - id: wave1/counted-undo-ignores-register
+    note: >-
+      Vim's nv_kundo/nv_redo (normal.c) pass only cap->count1 to u_undo —
+      never a register. "a3u behaves exactly like 3u, register untouched.
+    buffer: 'aaaaaa'
+    cursor: [1, 1]
+    keys: ['x', 'x', 'x', '"a3u']
+  - id: wave1/counted-undo-halts-macro-on-total-overshoot
+    note: >-
+      Record "3ux" while 3 changes are undoable (so 3u fully succeeds during
+      recording and the trailing x is genuinely captured), then undo once
+      more outside the macro so NONE are left, and replay with @a. The 3u
+      inside the replay has nothing to undo and beeps — MACRO_HALT_EXEMPT
+      does not cover nothing-to-undo, so the macro halts there and the
+      recorded x never runs: the buffer stays at 8 characters, not 7.
+    buffer: 'abcdefgh'
+    cursor: [1, 1]
+    keys: ['x', 'x', 'x', 'qa3uxq', 'u', '@a']
+  - id: wave1/counted-undo-halts-macro-on-partial-overshoot
+    note: >-
+      Same halt, but this time the replay's 5u is a GENUINE partial overshoot
+      (two of five hops succeed before it beeps), not a total failure from
+      zero. The macro still halts before its recorded x: the partial undo
+      lands the buffer back at 8 characters and stops there.
+    buffer: 'abcdefgh'
+    cursor: [1, 1]
+    keys: ['x', 'x', 'x', 'x', 'x', 'qa5uxq', 'x', 'x', 'x', 'u', 'u', '@a']
+  - id: wave1/counted-undo-total-failure-keeps-cursor
+    note: >-
+      3u with an entirely empty undo history (no prior group even attempts a
+      change) fails outright, same as uncounted u — and, measured, leaves the
+      cursor exactly where it was rather than moving it anywhere.
+    buffer: ['aaaa', 'bbbb', 'cccc']
+    cursor: [2, 3]
+    keys: '3u'
+
   # --- counts and registers -------------------------------------------------
   - id: wave1/count-zero-is-motion
     note: 0 is the line-start motion, never a count digit
@@ -527,3 +624,40 @@ cases:
     buffer: 'abcdef'
     cursor: [1, 1]
     keys: '3<Esc>x'
+
+  # --- Z ----------------------------------------------------------------
+  # `ZZ` (`:x`) and `ZQ` (`:q!`) themselves can NEVER appear in a case's keys —
+  # README detail 13 — they would quit the batched oracle process outright.
+  # Only the shapes real Vim FAILS on are goldenable; `ZZ`/`ZQ`'s own events
+  # are pinned instead in `semantics.test.ts`, next to `:w`/`:q`.
+  - id: wave1/Z-then-invalid-is-a-noop
+    note: >-
+      `nv_Zet`'s `default: clearopbeep` — any second key but Z or Q is an
+      invalid command, both keys consumed, nothing touched. The trailing `x`
+      in its own group (detail 9: a beep aborts the rest of a feedkeys group)
+      lands exactly where a bare `x` from the start would, proving `Zx`
+      itself did nothing at all.
+    buffer: 'abcde'
+    cursor: [1, 1]
+    keys: ['Zx', 'x']
+  - id: wave1/Z-esc-is-also-invalid
+    note: >-
+      Unlike `f`/`r`/`/`/`di(`'s own second-character wait, `<Esc>` is NOT
+      special-cased inside `nv_Zet` — its `switch (cap->nchar)` has no `<Esc>`
+      case, so `Z<Esc>` falls to the same `default: clearopbeep` as any other
+      wrong key. Measured identical to `wave1/Z-then-invalid-is-a-noop`.
+    buffer: 'abcde'
+    cursor: [1, 1]
+    keys: ['Z<Esc>', 'x']
+  - id: wave1/d-Z-does-not-wait-for-a-second-key
+    note: >-
+      NV_NCH_NOP: Z waits for a second character only when no operator is
+      pending. With `d` pending, `checkclearopq` fires on `Z` ITSELF —
+      `normal_cmd_needs_more_chars` is false once `op_type != OP_NOP` — so `d`
+      and `Z` together beep and clear the operator having consumed only two
+      keys, and the trailing `x` (a separate group, same reason as above)
+      starts over as its own fresh command. Measured identical to
+      `wave1/Z-then-invalid-is-a-noop`: the operator left nothing behind.
+    buffer: 'abcde'
+    cursor: [1, 1]
+    keys: ['dZ', 'x']

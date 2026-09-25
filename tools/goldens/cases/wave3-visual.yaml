@@ -321,3 +321,29 @@ cases:
     buffer: ['abcd', 'efgh']
     cursor: [1, 2]
     keys: ['yy', '<C-v>jl"_d']
+
+  # --- Z in Visual mode -------------------------------------------------
+  # `ZZ`/`ZQ` themselves can never appear in a case's keys (README detail 13,
+  # would quit the batched oracle) — but in Visual mode neither ever reaches
+  # `nv_Zet`'s own `switch (cap->nchar)` anyway: `checkclearopq` beeps because
+  # `VIsual_active` is true and returns BEFORE that switch runs, for any
+  # second character at all, `Z`/`Q` included. So a SAFE second character is
+  # enough to pin the one thing worth goldening here: the selection survives
+  # the beep. `ZZ`/`ZQ`'s own inability to reach the quit logic from Visual
+  # mode is instead argued from source and pinned in `semantics.test.ts`.
+  - id: visual/V-Z-then-invalid-keeps-selection
+    note: >-
+      `Zx` beeps (an invalid two-key command) without leaving Visual-line
+      mode or dropping the selection — `clearop` resets only the pending
+      operator, never `VIsual_active`. `jd` afterwards (a separate group,
+      detail 9) extends the still-live selection down one line and deletes
+      both, leaving just 'three'; if `Z` had silently left Visual mode, `d`
+      would have nothing to act on but a bare cursor motion's worth of `j`.
+    buffer: ['one', 'two', 'three']
+    cursor: [1, 1]
+    keys: ['V', 'Zx', 'jd']
+  - id: visual/v-Z-then-invalid-keeps-charwise-selection
+    note: sibling of visual/V-Z-then-invalid-keeps-selection, charwise instead of linewise
+    buffer: 'abcdef'
+    cursor: [1, 1]
+    keys: ['v', 'Zq', 'lld']

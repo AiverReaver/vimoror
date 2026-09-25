@@ -25,7 +25,7 @@ import { BLACKHOLE, readRegister, recordWrite, UNNAMED } from './registers.ts';
 import * as S from './search.ts';
 import * as Sub from './subst.ts';
 import * as T from './textobjects.ts';
-import { canRedo, canUndo, initUndo, pushUndo, redo, undo, undoToSeq, type UndoState } from './undo.ts';
+import { initUndo, pushUndo, redo, undo, undoToSeq, type UndoState, type UndoStep } from './undo.ts';
 import { compileVimPattern } from './vimregex.ts';
 import type {
   EngineEvent,
@@ -95,6 +95,14 @@ export type Pending = {
     | 'command-line'
     /** `:s ... c` — waiting for a `y n a q l <Esc>` response to one match. */
     | 'confirm-subst'
+    /**
+     * `Z` — waiting for `Z` (→ `ZZ`) or `Q` (→ `ZQ`); anything else is
+     * `nv_Zet`'s `default: clearopbeep`, an invalid two-key command. Vim's
+     * `NV_NCH_NOP` means this state is never entered with an operator already
+     * pending — `checkclearopq` fires on the bare `Z` itself instead, so
+     * `dZ` never waits for a second key (see the `key === 'Z'` prefix check).
+     */
+    | 'Z'
     | undefined;
   readonly findCmd: 'f' | 'F' | 't' | 'T' | undefined;
   /** `i` or `a`, while waiting for the object character in `di(`, `caw`. */
@@ -763,6 +771,23 @@ function stepNormal(state: EditorState, key: KeyToken): StepResult {
     return doMacroReplay(state, key, countOf(p).count, keys.join(''));
   }
 
+  // `Z` — `nv_Zet`. A count or register prefix reaches here already stashed
+  // in `p.count`/`p.register`, and neither is read below: `3ZZ` and `"aZZ`
+  // both fire the same two events as a bare `ZZ`, measured against real Vim's
+  // source (`nv_Zet` never touches `cap->count0`/`cap->oap->regname`).
+  if (p.awaiting === 'Z') {
+    if (key === 'Z') return doZZ(state);
+    if (key === 'Q') return doZQ(state);
+    // `nv_Zet`'s `default: clearopbeep` — an invalid command, both keys
+    // consumed, nothing about the buffer/cursor/registers changes. Unlike
+    // `find`/`replace`/`search`/`textobject`, `<Esc>` is NOT special-cased to
+    // cancel quietly: real Vim's `switch (cap->nchar)` has no `<Esc>` case
+    // either, so `Z<Esc>` falls to the same default and beeps (measured with
+    // a scratch probe: `Z<Esc>` then `x` leaves the same buffer/cursor as a
+    // bare `x` from the start).
+    return invalid(state, keys.join(''), 'unknown-key');
+  }
+
   if (p.awaiting === 'g') {
     const { count, hasCount } = countOf(p);
     switch (key) {
@@ -830,6 +855,18 @@ function stepNormal(state: EditorState, key: KeyToken): StepResult {
   if (key === 'm') {
     if (opPending) return invalid(state, keys.join(''), 'no-such-motion');
     return pendingOnly(state, bump({ awaiting: 'mark' }));
+  }
+
+  // `Z` is `NV_NCH_NOP` in Vim's `nv_cmds`: it waits for a second character
+  // ONLY when no operator is pending. With one pending, `checkclearopq` fires
+  // on `Z` itself before a second character is ever read (`normal_cmd_needs_
+  // more_chars` is false when `op_type != OP_NOP`), so `dZ` beeps and clears
+  // the operator right there — the very next key starts a fresh command,
+  // exactly like `<C-o>`/`m` above. Measured: `dZx` on `'abcde'` leaves the
+  // same buffer and cursor as a bare `x` from the start.
+  if (key === 'Z') {
+    if (opPending) return invalid(state, keys.join(''), 'no-such-motion');
+    return pendingOnly(state, bump({ awaiting: 'Z' }));
   }
 
   if (key === '/' || key === '?') {
@@ -920,9 +957,9 @@ function stepNormal(state: EditorState, key: KeyToken): StepResult {
     case '~':
       return doTilde(state, count);
     case 'u':
-      return doUndo(state);
+      return doUndo(state, count, keys.join(''));
     case '<C-r>':
-      return doRedo(state);
+      return doRedo(state, count, keys.join(''));
     case '.':
       return doRepeat(state, hasCount ? count : 0);
     case 'q':
@@ -1471,6 +1508,15 @@ function stepVisual(state: EditorState, key: KeyToken): StepResult {
     return pendingOnly(state, bump({ searchText: p.searchText + key }));
   }
 
+  // `Z` in Visual mode: `checkclearopq` beeps because `VIsual_active` is
+  // true, REGARDLESS of the second character — even `ZZ`/`ZQ` themselves
+  // never reach `nv_Zet`'s `switch (cap->nchar)`, since `checkclearopq` runs
+  // first and returns before that switch is reached. Measured with a safe
+  // second character (`VZxjd` versus `Vjd` land on the identical buffer): the
+  // selection survives untouched, because `clearop` only resets the pending
+  // operator, never `VIsual_active`.
+  if (p.awaiting === 'Z') return invalid(state, keys.join(''), 'unknown-key');
+
   if (p.awaiting === 'g') {
     switch (key) {
       case 'g':
@@ -1512,6 +1558,7 @@ function stepVisual(state: EditorState, key: KeyToken): StepResult {
   if (key === 'm') return pendingOnly(state, bump({ awaiting: 'mark' }));
   if (key === '`') return pendingOnly(state, bump({ awaiting: 'mark-exact' }));
   if (key === "'") return pendingOnly(state, bump({ awaiting: 'mark-line' }));
+  if (key === 'Z') return pendingOnly(state, bump({ awaiting: 'Z' }));
 
   if (key === '/' || key === '?') {
     return pendingOnly(state, bump({ awaiting: 'search', searchLeader: key, searchText: '' }));
@@ -2250,6 +2297,34 @@ function doRepeat(state: EditorState, newCount: number): StepResult {
   };
 }
 
+/**
+ * `ZZ` — `nv_Zet`'s `case 'Z'`, which runs `:x`. Core has no `:x` (there is
+ * no modified flag to check, per `types.ts`'s `BufferSaved` comment) and no
+ * I/O of its own, so the M6 plan has it emit both events `:x` would cause,
+ * unconditionally: a save, then a quit. Buffer, cursor and registers are
+ * untouched — `:x` writes and leaves, it does not edit — and `pending`
+ * resets to `EMPTY_PENDING` exactly like `write`/`quit` in `doExCommand`, so
+ * this is not dot-recorded (`recordChange` sees `before.lines === after.lines`
+ * and no mode change, so it never reaches `dot`).
+ */
+function doZZ(state: EditorState): StepResult {
+  return {
+    state: { ...state, pending: EMPTY_PENDING },
+    events: [
+      { type: 'BufferSaved', force: false },
+      { type: 'QuitRequested', force: false },
+    ],
+  };
+}
+
+/** `ZQ` — `nv_Zet`'s `case 'Q'`, which runs `:q!`: quit, force, no save. */
+function doZQ(state: EditorState): StepResult {
+  return {
+    state: { ...state, pending: EMPTY_PENDING },
+    events: [{ type: 'QuitRequested', force: true }],
+  };
+}
+
 /** `q` — finish a recording, merging it into the register it named. */
 function doMacroStop(state: EditorState): StepResult {
   const rec = state.recording!;
@@ -2857,46 +2932,89 @@ function doExCommand(state: EditorState, cmdline: string, keysStr: string): Step
   }
 }
 
-function doUndo(state: EditorState): StepResult {
-  if (!canUndo(state.undoState)) return invalid(state, 'u', 'nothing-to-undo');
-  const stepped = undo(state.undoState);
-  if (stepped === null) return invalid(state, 'u', 'nothing-to-undo');
-  const cursor = clamp(stepped.lines, stepped.cursor, false);
-  return {
-    state: {
-      ...state,
-      lines: stepped.lines,
-      cursor,
-      desiredCol: cursor.col,
-      undoState: stepped.undo,
-      pending: EMPTY_PENDING,
-    },
-    events: [bufferChanged(0, lastLine(stepped.lines))],
+/**
+ * `{count}u` / `{count}<C-r>` — Vim's `u_doit` (undo.c) loops a single-step
+ * undo/redo `count` times, each iteration applying THAT hop's own cursor rule
+ * (`u_undoredo`'s use of `uh_cursor`, our `changeStart`) — so the FINAL hop
+ * decides where the cursor lands, not the first. Measured against real Vim:
+ * `x j x j x` (three grouped edits on three lines) then `2u` lands the cursor
+ * on line 2, matching the SECOND hop's `changeStart`, not the first hop's.
+ *
+ * `u_doit` undoes/redoes what it can and beeps on the hop that fails, exactly
+ * as any other Vim beep — it does NOT fail the whole command. Real Vim only
+ * shows "Already at oldest/newest change" (our `nothing-to-undo`/
+ * `nothing-to-redo`) when NONE of the count succeeded (`count ==
+ * startcount - 1` in `u_doit`); a partial overshoot keeps whatever it already
+ * undid/redid. Measured: two grouped changes then `5u` fully undoes both and
+ * lands exactly where a plain `uu` would, with no declared Vim error — so the
+ * overshoot event below is exactly `invalid()`'s ordinary beep, not
+ * `expectError`.
+ *
+ * A beep still halts a macro (`MACRO_HALT_EXEMPT` does not cover
+ * `nothing-to-undo`/`nothing-to-redo`), and that is measured too: recording
+ * `qa{count}uxq` while enough changes exist for the count to succeed, then
+ * replaying `@a` after undoing back past what the count can reach, leaves the
+ * trailing `x` never run — confirmed as a genuine PARTIAL overshoot (some hops
+ * succeed, then the loop beeps) as well as a total one.
+ *
+ * A register prefix (`"a3u`) does nothing — `nv_kundo`/`nv_redo` in Vim's
+ * `normal.c` pass only `cap->count1` to `u_undo`/`u_redo`, never a register —
+ * measured to behave identically to the bare count.
+ */
+function undoRedoCount(
+  state: EditorState,
+  count: number,
+  keysStr: string,
+  hop: (u: UndoState) => UndoStep | null,
+  failReason: 'nothing-to-undo' | 'nothing-to-redo',
+): StepResult {
+  let undoState = state.undoState;
+  let lines = state.lines;
+  let cursor = state.cursor;
+  let hops = 0;
+
+  for (let i = 0; i < count; i += 1) {
+    const stepped = hop(undoState);
+    if (stepped === null) break;
+    undoState = stepped.undo;
+    lines = stepped.lines;
+    cursor = stepped.cursor;
+    hops += 1;
+  }
+
+  if (hops === 0) return invalid(state, keysStr, failReason);
+
+  const clamped = clamp(lines, cursor, false);
+  const next: EditorState = {
+    ...state,
+    lines,
+    cursor: clamped,
+    desiredCol: clamped.col,
+    undoState,
+    pending: EMPTY_PENDING,
   };
+  const events: EngineEvent[] = [bufferChanged(0, lastLine(lines))];
+  // Overshoot: some hops succeeded (kept above) but not all `count` of them —
+  // real Vim beeps once more and stops. The buffer/cursor change from the
+  // successful hops stands; this event is ONLY what lets a macro halt on it
+  // (see the doc comment above), the same shape `doMacroReplay` already
+  // expects from any other InvalidCommand.
+  if (hops < count) events.push({ type: 'InvalidCommand', keys: keysStr, reason: failReason });
+  return { state: next, events };
+}
+
+function doUndo(state: EditorState, count: number, keysStr: string): StepResult {
+  return undoRedoCount(state, count, keysStr, undo, 'nothing-to-undo');
+}
+
+function doRedo(state: EditorState, count: number, keysStr: string): StepResult {
+  return undoRedoCount(state, count, keysStr, redo, 'nothing-to-redo');
 }
 
 function doUndoSeq(state: EditorState, delta: number, keysStr: string): StepResult {
   const targetId = state.undoState.current + delta;
   const stepped = undoToSeq(state.undoState, targetId);
   if (stepped === null) return invalid(state, keysStr, delta < 0 ? 'nothing-to-undo' : 'nothing-to-redo');
-  const cursor = clamp(stepped.lines, stepped.cursor, false);
-  return {
-    state: {
-      ...state,
-      lines: stepped.lines,
-      cursor,
-      desiredCol: cursor.col,
-      undoState: stepped.undo,
-      pending: EMPTY_PENDING,
-    },
-    events: [bufferChanged(0, lastLine(stepped.lines))],
-  };
-}
-
-function doRedo(state: EditorState): StepResult {
-  if (!canRedo(state.undoState)) return invalid(state, '<C-r>', 'nothing-to-redo');
-  const stepped = redo(state.undoState);
-  if (stepped === null) return invalid(state, '<C-r>', 'nothing-to-redo');
   const cursor = clamp(stepped.lines, stepped.cursor, false);
   return {
     state: {

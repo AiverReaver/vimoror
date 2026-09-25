@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import { VimEngine } from './engine.ts';
 import { DEFAULT_OPTIONS } from './operators.ts';
+import type { ResolvedCommand } from './types.ts';
 
 /** An engine whose unnamed and "0 registers are seeded with 'a'. */
 function seeded(): VimEngine {
@@ -134,6 +135,169 @@ describe(':w / :q — events the golden oracle cannot express', () => {
     const engine = new VimEngine(['abc'], { line: 0, col: 0 });
     const events = engine.feedKeys(':q!<CR>');
     expect(events).toContainEqual({ type: 'QuitRequested', force: true });
+  });
+});
+
+describe('ZZ / ZQ — nv_Zet, another pair the golden oracle cannot express', () => {
+  // README detail 13: `ZZ`/`ZQ` must never appear in a case's `keys`, not even
+  // to prove they fail — running either for real against the batched harness
+  // process actually tries to quit Vim mid-run, aborting or hanging the whole
+  // generate. Pinned here instead, straight against the engine, the same way
+  // `:w`/`:q` are above. Real Vim's `nv_Zet` (normal.c) runs `:x` for `ZZ` and
+  // `:q!` for `ZQ`; core has no `:x` and no modified flag to decide one, so
+  // per the M6 plan `ZZ` emits both events `:x` would cause, unconditionally.
+  //
+  // `checkclearopq` — also read from source — is what everything below hangs
+  // on: it beeps and clears the pending operator (or, in Visual mode, just
+  // beeps) whenever it is called, and Vim's `NV_NCH_NOP` flag means it is
+  // called BEFORE a second character is even read when an operator is
+  // pending, but AFTER one is read otherwise (including in Visual mode, where
+  // an operator is never "pending" the way it is in Normal mode). The
+  // `dZ`/visual cases below were measured against real Vim with a scratch
+  // probe (`Zx`/`dZx`/`VZxjd` vs. a bare `x`/`Vjd`) before writing any engine
+  // code, since neither shape can be goldened directly.
+
+  const zzEvents = [
+    { type: 'BufferSaved', force: false },
+    { type: 'QuitRequested', force: false },
+  ];
+
+  it('ZZ emits BufferSaved then QuitRequested, in that order, and changes nothing else', () => {
+    const engine = new VimEngine(['abc'], { line: 0, col: 1 });
+    const events = engine.feedKeys('ZZ');
+    expect(events.filter((e) => e.type === 'BufferSaved' || e.type === 'QuitRequested')).toEqual(zzEvents);
+    expect(engine.lines).toEqual(['abc']);
+    expect(engine.cursor).toEqual({ line: 0, col: 1 });
+    expect(engine.mode).toBe('normal');
+    expect(engine.state.registers).toEqual({});
+  });
+
+  it('ZQ emits only QuitRequested, forced, with no save', () => {
+    const engine = new VimEngine(['abc'], { line: 0, col: 0 });
+    const events = engine.feedKeys('ZQ');
+    expect(events.filter((e) => e.type === 'BufferSaved' || e.type === 'QuitRequested')).toEqual([
+      { type: 'QuitRequested', force: true },
+    ]);
+    expect(engine.lines).toEqual(['abc']);
+    expect(engine.cursor).toEqual({ line: 0, col: 0 });
+  });
+
+  it('a count is ignored: 3ZZ fires the identical events as a bare ZZ', () => {
+    const engine = new VimEngine(['abc'], { line: 0, col: 0 });
+    const events = engine.feedKeys('3ZZ');
+    expect(events.filter((e) => e.type === 'BufferSaved' || e.type === 'QuitRequested')).toEqual(zzEvents);
+  });
+
+  it('a register prefix is ignored: "aZZ writes nothing to "a and fires the identical events', () => {
+    const engine = new VimEngine(['abc'], { line: 0, col: 0 });
+    const events = engine.feedKeys('"aZZ');
+    expect(events.filter((e) => e.type === 'BufferSaved' || e.type === 'QuitRequested')).toEqual(zzEvents);
+    expect(engine.state.registers['a']).toBeUndefined();
+  });
+
+  it.each(['x', 'q', 'y', '<Esc>'])('Z followed by %s is an invalid command, both keys consumed', (second) => {
+    // `nv_Zet`'s `switch (cap->nchar)` has no `<Esc>` case of its own — unlike
+    // `find`/`replace`/`search`/`textobject` above, `<Esc>` is NOT special-
+    // cased to cancel quietly here, so `Z<Esc>` falls to the same
+    // `default: clearopbeep` as any other wrong second key.
+    const engine = new VimEngine(['abcde'], { line: 0, col: 0 });
+    const events = engine.feedKeys(`Z${second}`);
+    expect(events).toContainEqual({ type: 'InvalidCommand', keys: `Z${second}`, reason: 'unknown-key' });
+    expect(events.some((e) => e.type === 'BufferSaved' || e.type === 'QuitRequested')).toBe(false);
+    expect(engine.lines).toEqual(['abcde']);
+    expect(engine.cursor).toEqual({ line: 0, col: 0 });
+    expect(engine.mode).toBe('normal');
+  });
+
+  it('an operator pending does not wait for a second character: dZ aborts on Z alone, and the next key is a fresh command', () => {
+    // Measured against real Vim: `dZx` on 'abcde' leaves the identical buffer
+    // and cursor as a bare `x` from the start. `normal_cmd_needs_more_chars`
+    // is false for Z's NV_NCH_NOP flag once an operator is pending, so
+    // `checkclearopq` fires on `Z` itself before a second character is ever
+    // read — the operator is cleared having consumed only `d` and `Z`, and
+    // `x` starts over as its own, unrelated command.
+    const engine = new VimEngine(['abcde'], { line: 0, col: 0 });
+    const events = engine.feedKeys('dZ');
+    expect(events).toContainEqual({ type: 'InvalidCommand', keys: 'dZ', reason: 'no-such-motion' });
+    expect(engine.lines).toEqual(['abcde']);
+    engine.feedKeys('x');
+    expect(engine.lines).toEqual(['bcde']);
+  });
+
+  it('Visual mode: Z{c} beeps but the selection survives, for a safe c', () => {
+    // Measured: `VZxjd` and `Vjd` land on the identical buffer. `checkclearopq`
+    // beeps because VIsual_active is true, and `clearop` only resets the
+    // pending operator — it never touches VIsual_active, so the selection (and
+    // the anchor it grows from) is untouched.
+    const engine = new VimEngine(['one', 'two', 'three'], { line: 0, col: 0 });
+    engine.feedKeys('V');
+    const events = engine.feedKeys('Zx');
+    expect(events).toContainEqual({ type: 'InvalidCommand', keys: 'Zx', reason: 'unknown-key' });
+    expect(engine.mode).toBe('visual-line');
+    engine.feedKeys('jd');
+    expect(engine.lines).toEqual(['three']);
+  });
+
+  it('Visual mode: even Z then Z/Q never reaches nv_Zet\'s own switch — it beeps like any other second key', () => {
+    // checkclearopq runs BEFORE nv_Zet's `switch (cap->nchar)`, so a second
+    // character of literally 'Z' or 'Q' still just beeps in Visual mode — it
+    // is never dispatched to the quit logic. (Not run against real Vim: this
+    // is exactly the shape README detail 13 forbids feeding to the batched
+    // harness. Read directly from `checkclearopq`/`nv_Zet` in normal.c.)
+    const engine = new VimEngine(['one', 'two', 'three'], { line: 0, col: 0 });
+    engine.feedKeys('V');
+    const events = engine.feedKeys('ZZ');
+    expect(events).toContainEqual({ type: 'InvalidCommand', keys: 'ZZ', reason: 'unknown-key' });
+    expect(events.some((e) => e.type === 'BufferSaved' || e.type === 'QuitRequested')).toBe(false);
+    expect(engine.mode).toBe('visual-line');
+  });
+
+  it('. after ZZ still repeats the change recorded before it — ZZ is not dot-recorded', () => {
+    const engine = new VimEngine(['abcde'], { line: 0, col: 0 });
+    engine.feedKeys('x');
+    expect(engine.lines).toEqual(['bcde']);
+    engine.feedKeys('ZZ');
+    engine.feedKeys('.');
+    expect(engine.lines).toEqual(['cde']);
+  });
+
+  it('ZZ is captured verbatim by an open macro recording, and its events fire again on replay', () => {
+    const engine = new VimEngine(['aaaa'], { line: 0, col: 0 });
+    engine.feedKeys('qa');
+    engine.feedKeys('x');
+    const recorded = engine.feedKeys('ZZ');
+    expect(recorded).toContainEqual({ type: 'BufferSaved', force: false });
+    expect(recorded).toContainEqual({ type: 'QuitRequested', force: false });
+    engine.feedKeys('q');
+    expect(engine.lines).toEqual(['aaa']);
+    expect(engine.state.macros['a']).toEqual(['x', 'Z', 'Z']);
+
+    const replayed = engine.feedKeys('@a');
+    expect(engine.lines).toEqual(['aa']);
+    expect(replayed).toContainEqual({ type: 'BufferSaved', force: false });
+    expect(replayed).toContainEqual({ type: 'QuitRequested', force: false });
+  });
+
+  it('CommandResolved reports the plain shape "ZZ"/"ZQ", not folded into any other command', () => {
+    const engine = new VimEngine(['abc'], { line: 0, col: 0 });
+    const fired: ResolvedCommand[] = [];
+    engine.onCommandResolved((c) => fired.push(c));
+    engine.feedKeys('ZZ');
+    expect(fired).toEqual([{ keys: 'ZZ', keystrokes: 2, shape: 'ZZ' }]);
+
+    const engine2 = new VimEngine(['abc'], { line: 0, col: 0 });
+    const fired2: ResolvedCommand[] = [];
+    engine2.onCommandResolved((c) => fired2.push(c));
+    engine2.feedKeys('ZQ');
+    expect(fired2).toEqual([{ keys: 'ZQ', keystrokes: 2, shape: 'ZQ' }]);
+  });
+
+  it('CommandResolved abstracts a count in the shape: 3ZZ -> "{count}ZZ"', () => {
+    const engine = new VimEngine(['abc'], { line: 0, col: 0 });
+    const fired: ResolvedCommand[] = [];
+    engine.onCommandResolved((c) => fired.push(c));
+    engine.feedKeys('3ZZ');
+    expect(fired).toEqual([{ keys: '3ZZ', keystrokes: 3, shape: '{count}ZZ' }]);
   });
 });
 

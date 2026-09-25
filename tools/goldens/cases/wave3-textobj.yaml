@@ -118,6 +118,131 @@ cases:
     buffer: 'ab  '
     cursor: [1, 3]
     keys: 'yaW'
+  # M6 Wave A: the OTHER bug the 2026-08-18 triage isolated but did not fix —
+  # `aw`/`aW` whose walk crosses onto an EMPTY line. `endWord` (Vim's
+  # `end_word`) treated the empty line's NUL as one more blank to skip past
+  # and ran off the buffer, aborting where real Vim stops ON the empty line
+  # and succeeds — an empty line is a one-character "word" of its own, per
+  # `current_word`'s `end_word(1, bigword, TRUE, TRUE)`: the `empty` argument
+  # (both of its call sites pass TRUE) makes the skip-white loop stop dead at
+  # an empty line via Vim's own `goto finished`, which skips the usual
+  # overshoot `dec_cursor()` — so the region ends ON the empty line at column
+  # zero, INCLUSIVE, not one character short of it.
+  - id: textobj/yaW-crosses-into-empty-line
+    note: >
+      the headline case: `endWord`'s walk from the blank run reaches the
+      empty second line and stops there instead of running off the buffer.
+      Charwise, not linewise — `aw`'s own region is charwise; it is only
+      `d`'s promotion (below) that turns it into whole lines
+    buffer: ['   ', '']
+    cursor: [1, 1]
+    keys: 'yaW'
+  - id: textobj/daW-crosses-into-empty-line-deletes-both-lines-linewise
+    note: >
+      same region as above, but `d`'s own op_delete promotion (charwise,
+      starts inside the indent, ends where only blanks remain on the last
+      line) turns it linewise, so both lines are gone and one empty line is
+      all that is left — the buffer never becomes zero lines
+    buffer: ['   ', '']
+    cursor: [1, 1]
+    keys: 'daW'
+  - id: textobj/caw-crosses-into-empty-line-stays-charwise
+    note: >
+      `c` never promotes to linewise the way `d` does (`applyChange` has no
+      such rule), so the same region as `daW` above yields a CHARWISE
+      register here even though the buffer ends up identical
+    buffer: ['   ', '']
+    cursor: [1, 1]
+    keys: 'caw'
+  - id: textobj/daW-word-immediately-before-empty-line
+    note: >
+      no blanks between the word and the empty line at all — `aW` on `abc`
+      walks straight from the word into the empty line via `beforeNextWord`
+      (Vim's `fwd_word`, which already stopped at an empty line unconditionally,
+      long before this fix), so this one was never broken; pinned here next to
+      its sibling because a change to `endWord` could easily have regressed it
+    buffer: ['abc', '']
+    cursor: [1, 1]
+    keys: 'daW'
+  - id: textobj/yaW-blank-then-empty-then-word
+    note: a word AFTER the empty line does not change anything — the walk still stops ON the empty line, never reaching past it
+    buffer: ['   ', '', 'x']
+    cursor: [1, 1]
+    keys: 'yaW'
+  - id: textobj/daW-several-empty-lines-in-a-row
+    note: >
+      each empty line is its own one-character "word"; `endWord` stops at the
+      FIRST one it reaches (an uncounted `aW` never needs a second), and `d`'s
+      linewise promotion still fires because everything past the start column
+      to the end of the deleted range is blank
+    buffer: ['   ', '', '', 'x']
+    cursor: [1, 1]
+    keys: 'daW'
+  - id: textobj/2yaw-counted-crosses-one-empty-line
+    note: >
+      the counted-extension loop's OWN `extend` call matters here too, though
+      not through the empty-line stop itself: the FIRST `aw` (on `foo`, no
+      trailing blanks before the empty line) sets `include_white` and lands
+      via `decl` on `foo`'s own last character; the SECOND count's `endWord`
+      call then starts AT the empty line, takes its unconditional first
+      `incPos` straight onto `bar`, finds a real word there, and walks to
+      `bar`'s own last character — no empty-line stop needed since `bar`
+      isn't blank. `include_white`'s fixup then tries to steal LEADING
+      whitespace at the very front of the buffer, fails (nothing precedes
+      column zero), and leaves the region as the walk found it: `foo` through
+      the empty line through all of `bar`
+    buffer: ['foo', '', 'bar']
+    cursor: [1, 1]
+    keys: '2yaw'
+  - id: textobj/3daW-counted-crosses-two-empty-lines
+    note: each extra count over two empty lines consumes one more of them before finally reaching `bar`; the whole thing promotes to one linewise delete
+    buffer: ['foo', '', '', 'bar']
+    cursor: [1, 1]
+    keys: '3daW'
+  - id: textobj/2yaW-counted-overshoot-past-empty-line-aborts
+    note: >
+      the regression this fix could so easily have introduced: with `endWord`
+      now succeeding on the FIRST empty line instead of aborting immediately,
+      the SECOND count's `extend` call starts deeper in the buffer and has to
+      walk several more real characters before it fails at the buffer's true
+      end — which means the counted loop's `abortCursor` can no longer be the
+      call's own STARTING position (`next`), because that position is no
+      longer where the failing walk ran out. The correct value is always
+      `lastBufferPos`: any `endWord` failure — first walk or any iteration of
+      the loop — means the internal cursor was already sitting on the
+      buffer's absolute last position when `incPos` gave up, however far it
+      walked to get there. This case only exists because it fails: the third
+      line has no word left for `aW` to find
+    buffer: ['   ', '', '   ']
+    cursor: [1, 1]
+    keys: '2yaW'
+  - id: textobj/yiw-on-an-empty-line-mid-buffer-unaffected
+    note: >
+      `iw` on blanks (and on an empty line, which reads as blank) takes the
+      `beforeNextWord`/`fwd_word` branch, never `endWord`, so this fix does
+      not touch it — pinned to prove that directly rather than by absence
+    buffer: ['abc', '', 'def']
+    cursor: [2, 1]
+    keys: 'yiw'
+  - id: textobj/daw-cursor-on-an-empty-line-mid-buffer
+    note: >
+      the cursor SITS on the empty line itself (not approaching it from a
+      blank run before it) — `aw` on blanks takes the `endWord` branch even
+      when the "blank run" is a zero-width empty line, and `end_word`'s very
+      first move (an unconditional `incPos`) steps onto `def`'s line before
+      any empty-line check runs, so this finds the FOLLOWING word normally
+    buffer: ['abc', '', 'def']
+    cursor: [2, 1]
+    keys: 'daw'
+  - id: textobj/vaWy-crosses-into-empty-line
+    note: >
+      visual mode's own `current_word` caller (`state.ts` ~1389) takes the
+      identical `endWord`, reached through a completely separate code path
+      from the operator-pending one above — pinned so a visual-only
+      regression cannot hide behind the operator-pending goldens
+    buffer: ['abc', '', 'def']
+    cursor: [2, 1]
+    keys: 'vaWy'
   - id: textobj/d2aw
     note: each extra count adds a whole word WITH its whitespace
     buffer: 'alpha beta gamma'
@@ -505,6 +630,108 @@ cases:
     buffer: ['a', 'b', '', 'c']
     cursor: [1, 1]
     keys: 'cipZ<Esc>'
+
+  # A count on `ip`/`ap` was ignored entirely until Wave 6a's port of
+  # `current_par` (textobject.c) — `paragraphObject` took no count parameter
+  # and the caller passed none, so `3dip` silently acted like `dip`. Each
+  # extra count adds one more "unit": for `ip` that ALTERNATES between the
+  # next blank run and the next non-blank run (mirroring `d2iw`'s note above,
+  # one struct up), while `ap` always adds a paragraph plus the blank run
+  # that follows it.
+  - id: textobj/dip-counted-2-on-text
+    note: 1 unit is 'a b c' (the starting paragraph); the 2nd is the blank line after it
+    buffer: ['a', 'b', 'c', '', 'd', 'e', '', '', 'f']
+    cursor: [1, 1]
+    keys: '2dip'
+  - id: textobj/dip-counted-3-on-text
+    note: the 3rd unit alternates back to a non-blank run — 'd e'
+    buffer: ['a', 'b', 'c', '', 'd', 'e', '', '', 'f']
+    cursor: [1, 1]
+    keys: '3dip'
+  - id: textobj/dip-counted-4-on-text
+    note: the 4th unit is the two-line blank run after 'd e', both lines at once
+    buffer: ['a', 'b', 'c', '', 'd', 'e', '', '', 'f']
+    cursor: [1, 1]
+    keys: '4dip'
+  - id: textobj/dip-counted-2-on-blank-run
+    note: >
+      starting ON a blank run, `!include && white_in_front` decrements the
+      count by one first (the run itself is "free"), so count 2 needs only
+      ONE more unit — the paragraph 'a'/'b' that follows — to consume the
+      whole buffer
+    buffer: ['', '', 'a', 'b']
+    cursor: [1, 1]
+    keys: '2dip'
+  - id: textobj/dip-counted-overshoot-on-blank-run-fails
+    note: >
+      one more than the case above: after the free run and the one paragraph
+      there is nothing left, so `current_par` hits `end_lnum == line_count`
+      and FAILS outright rather than clamping — buffer, cursor and registers
+      all untouched, same as `di(` with no bracket
+    buffer: ['', '', 'a', 'b']
+    cursor: [1, 1]
+    keys: '3dip'
+  - id: textobj/dip-counted-overshoot-on-whitespace-only-line
+    note: >
+      HANDOFF's 2026-08-18 triage minimized this from a random fuzz sequence —
+      `"09dip` on a single whitespace-only line. `white_in_front` is true so
+      the count is 9 - 1 = 8 units needed, and the buffer has none: the very
+      first iteration's `end_lnum == line_count` check fails immediately,
+      before Vim's `current_par` ever touches the cursor. The base engine (no
+      count on `ip` at all) instead emptied the buffer and wrote three
+      registers Vim never writes.
+    buffer: ['   ']
+    cursor: [1, 1]
+    keys: '"09dip'
+  - id: textobj/dip-counted-exact-count-reaches-last-line
+    note: >
+      the boundary case the overshoot cases above sit right next to: count 2
+      lands exactly ON the last line (`end_lnum` reaches `line_count` only
+      as the RESULT of the final iteration, never checked again after), so
+      this succeeds and consumes the whole buffer rather than failing
+    buffer: ['a', '', 'b']
+    cursor: [1, 1]
+    keys: '2dip'
+  - id: textobj/dap-counted-2
+    buffer: ['a', 'b', '', 'c', 'd', '', 'e']
+    cursor: [1, 1]
+    keys: '2dap'
+  - id: textobj/dap-counted-3-reaches-buffer-end
+    note: >
+      one more unit than the case above consumes the trailing paragraph 'e'
+      too, right up to the last line — the "no empty lines at the end, take
+      some from the start" fixup is a no-op here since the object already
+      starts at line one
+    buffer: ['a', 'b', '', 'c', 'd', '', 'e']
+    cursor: [1, 1]
+    keys: '3dap'
+  - id: textobj/dap-at-buffer-end-with-trailing-blanks
+    note: uncounted `ap` whose paragraph sits right against a trailing blank run at EOF
+    buffer: ['a', 'b', '', '']
+    cursor: [1, 1]
+    keys: 'dap'
+  - id: textobj/visual-counted-2ip
+    note: >
+      `v2ip`/`V3ap` from a fresh ONE-LINE selection never reaches
+      `current_par`'s "visual area is more than one line: extend it" branch
+      (that only triggers once a selection already spans several lines, e.g.
+      a second `ip` press after the first already extended it — a separate,
+      still-open gap, see HANDOFF) — so a single counted call from `v`/`V`
+      takes the exact same path as normal-mode `2dip`/`3dap`, and this
+      engine needs no visual-specific code for it, just a counted
+      `paragraphObject`. Starts from `V` rather than `v`: a charwise `v`
+      selection hits an UNRELATED, pre-existing gap instead — real Vim's
+      `current_par` hardcodes `VIsual_mode = 'V'` (linewise) whenever an
+      object runs in visual mode at all, which this engine does not model,
+      so `vipd` (even uncounted, at the base commit) already diverges on the
+      register's type. Recorded out of scope rather than fixed here.
+    buffer: ['a', 'b', '', 'c', 'd']
+    cursor: [1, 1]
+    keys: 'V2ipd'
+  - id: textobj/visual-counted-3ap
+    buffer: ['a', 'b', '', 'c', 'd', '', 'e']
+    cursor: [1, 1]
+    keys: 'V3apd'
 
   # --- it / at --------------------------------------------------------------
   - id: textobj/dit-simple

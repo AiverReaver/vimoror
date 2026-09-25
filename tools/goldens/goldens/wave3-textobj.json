@@ -608,6 +608,467 @@
     }
   },
   {
+    "id": "textobj/yaW-crosses-into-empty-line",
+    "buffer": [
+      "   ",
+      ""
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "yaW",
+    "groups": [
+      "yaW"
+    ],
+    "note": "the headline case: `endWord`'s walk from the blank run reaches the empty second line and stops there instead of running off the buffer. Charwise, not linewise — `aw`'s own region is charwise; it is only `d`'s promotion (below) that turns it into whole lines\n",
+    "encodedKeys": "yaW",
+    "expect": {
+      "registers": {
+        "0": {
+          "type": "v",
+          "text": "   \n"
+        },
+        "\"": {
+          "type": "v",
+          "text": "   \n"
+        }
+      },
+      "buffer": [
+        "   ",
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/daW-crosses-into-empty-line-deletes-both-lines-linewise",
+    "buffer": [
+      "   ",
+      ""
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "daW",
+    "groups": [
+      "daW"
+    ],
+    "note": "same region as above, but `d`'s own op_delete promotion (charwise, starts inside the indent, ends where only blanks remain on the last line) turns it linewise, so both lines are gone and one empty line is all that is left — the buffer never becomes zero lines\n",
+    "encodedKeys": "daW",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "   \n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "   \n\n"
+        }
+      },
+      "buffer": [
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/caw-crosses-into-empty-line-stays-charwise",
+    "buffer": [
+      "   ",
+      ""
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "caw",
+    "groups": [
+      "caw"
+    ],
+    "note": "`c` never promotes to linewise the way `d` does (`applyChange` has no such rule), so the same region as `daW` above yields a CHARWISE register here even though the buffer ends up identical\n",
+    "encodedKeys": "caw",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "v",
+          "text": "   \n"
+        },
+        "\"": {
+          "type": "v",
+          "text": "   \n"
+        }
+      },
+      "buffer": [
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/daW-word-immediately-before-empty-line",
+    "buffer": [
+      "abc",
+      ""
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "daW",
+    "groups": [
+      "daW"
+    ],
+    "note": "no blanks between the word and the empty line at all — `aW` on `abc` walks straight from the word into the empty line via `beforeNextWord` (Vim's `fwd_word`, which already stopped at an empty line unconditionally, long before this fix), so this one was never broken; pinned here next to its sibling because a change to `endWord` could easily have regressed it\n",
+    "encodedKeys": "daW",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "abc"
+        },
+        "-": {
+          "type": "v",
+          "text": "abc"
+        }
+      },
+      "buffer": [
+        "",
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/yaW-blank-then-empty-then-word",
+    "buffer": [
+      "   ",
+      "",
+      "x"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "yaW",
+    "groups": [
+      "yaW"
+    ],
+    "note": "a word AFTER the empty line does not change anything — the walk still stops ON the empty line, never reaching past it",
+    "encodedKeys": "yaW",
+    "expect": {
+      "registers": {
+        "0": {
+          "type": "v",
+          "text": "   \n"
+        },
+        "\"": {
+          "type": "v",
+          "text": "   \n"
+        }
+      },
+      "buffer": [
+        "   ",
+        "",
+        "x"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/daW-several-empty-lines-in-a-row",
+    "buffer": [
+      "   ",
+      "",
+      "",
+      "x"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "daW",
+    "groups": [
+      "daW"
+    ],
+    "note": "each empty line is its own one-character \"word\"; `endWord` stops at the FIRST one it reaches (an uncounted `aW` never needs a second), and `d`'s linewise promotion still fires because everything past the start column to the end of the deleted range is blank\n",
+    "encodedKeys": "daW",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "   \n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "   \n\n"
+        }
+      },
+      "buffer": [
+        "",
+        "x"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/2yaw-counted-crosses-one-empty-line",
+    "buffer": [
+      "foo",
+      "",
+      "bar"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "2yaw",
+    "groups": [
+      "2yaw"
+    ],
+    "note": "the counted-extension loop's OWN `extend` call matters here too, though not through the empty-line stop itself: the FIRST `aw` (on `foo`, no trailing blanks before the empty line) sets `include_white` and lands via `decl` on `foo`'s own last character; the SECOND count's `endWord` call then starts AT the empty line, takes its unconditional first `incPos` straight onto `bar`, finds a real word there, and walks to `bar`'s own last character — no empty-line stop needed since `bar` isn't blank. `include_white`'s fixup then tries to steal LEADING whitespace at the very front of the buffer, fails (nothing precedes column zero), and leaves the region as the walk found it: `foo` through the empty line through all of `bar`\n",
+    "encodedKeys": "2yaw",
+    "expect": {
+      "registers": {
+        "0": {
+          "type": "v",
+          "text": "foo\n\nbar"
+        },
+        "\"": {
+          "type": "v",
+          "text": "foo\n\nbar"
+        }
+      },
+      "buffer": [
+        "foo",
+        "",
+        "bar"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/3daW-counted-crosses-two-empty-lines",
+    "buffer": [
+      "foo",
+      "",
+      "",
+      "bar"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "3daW",
+    "groups": [
+      "3daW"
+    ],
+    "note": "each extra count over two empty lines consumes one more of them before finally reaching `bar`; the whole thing promotes to one linewise delete",
+    "encodedKeys": "3daW",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "foo\n\n\nbar\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "foo\n\n\nbar\n"
+        }
+      },
+      "buffer": [
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/2yaW-counted-overshoot-past-empty-line-aborts",
+    "buffer": [
+      "   ",
+      "",
+      "   "
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "2yaW",
+    "groups": [
+      "2yaW"
+    ],
+    "note": "the regression this fix could so easily have introduced: with `endWord` now succeeding on the FIRST empty line instead of aborting immediately, the SECOND count's `extend` call starts deeper in the buffer and has to walk several more real characters before it fails at the buffer's true end — which means the counted loop's `abortCursor` can no longer be the call's own STARTING position (`next`), because that position is no longer where the failing walk ran out. The correct value is always `lastBufferPos`: any `endWord` failure — first walk or any iteration of the loop — means the internal cursor was already sitting on the buffer's absolute last position when `incPos` gave up, however far it walked to get there. This case only exists because it fails: the third line has no word left for `aW` to find\n",
+    "encodedKeys": "2yaW",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "   ",
+        "",
+        "   "
+      ],
+      "cursor": [
+        3,
+        3
+      ],
+      "error": "",
+      "curswant": 3
+    }
+  },
+  {
+    "id": "textobj/yiw-on-an-empty-line-mid-buffer-unaffected",
+    "buffer": [
+      "abc",
+      "",
+      "def"
+    ],
+    "cursor": [
+      2,
+      1
+    ],
+    "keys": "yiw",
+    "groups": [
+      "yiw"
+    ],
+    "note": "`iw` on blanks (and on an empty line, which reads as blank) takes the `beforeNextWord`/`fwd_word` branch, never `endWord`, so this fix does not touch it — pinned to prove that directly rather than by absence\n",
+    "encodedKeys": "yiw",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "abc",
+        "",
+        "def"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/daw-cursor-on-an-empty-line-mid-buffer",
+    "buffer": [
+      "abc",
+      "",
+      "def"
+    ],
+    "cursor": [
+      2,
+      1
+    ],
+    "keys": "daw",
+    "groups": [
+      "daw"
+    ],
+    "note": "the cursor SITS on the empty line itself (not approaching it from a blank run before it) — `aw` on blanks takes the `endWord` branch even when the \"blank run\" is a zero-width empty line, and `end_word`'s very first move (an unconditional `incPos`) steps onto `def`'s line before any empty-line check runs, so this finds the FOLLOWING word normally\n",
+    "encodedKeys": "daw",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "\ndef\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "\ndef\n"
+        }
+      },
+      "buffer": [
+        "abc"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/vaWy-crosses-into-empty-line",
+    "buffer": [
+      "abc",
+      "",
+      "def"
+    ],
+    "cursor": [
+      2,
+      1
+    ],
+    "keys": "vaWy",
+    "groups": [
+      "vaWy"
+    ],
+    "note": "visual mode's own `current_word` caller (`state.ts` ~1389) takes the identical `endWord`, reached through a completely separate code path from the operator-pending one above — pinned so a visual-only regression cannot hide behind the operator-pending goldens\n",
+    "encodedKeys": "vaWy",
+    "expect": {
+      "registers": {
+        "0": {
+          "type": "v",
+          "text": "\ndef"
+        },
+        "\"": {
+          "type": "v",
+          "text": "\ndef"
+        }
+      },
+      "buffer": [
+        "abc",
+        "",
+        "def"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
     "id": "textobj/d2aw",
     "buffer": [
       "alpha beta gamma"
@@ -3605,6 +4066,497 @@
         "Z",
         "",
         "c"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dip-counted-2-on-text",
+    "buffer": [
+      "a",
+      "b",
+      "c",
+      "",
+      "d",
+      "e",
+      "",
+      "",
+      "f"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "2dip",
+    "groups": [
+      "2dip"
+    ],
+    "note": "1 unit is 'a b c' (the starting paragraph); the 2nd is the blank line after it",
+    "encodedKeys": "2dip",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\nc\n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\nc\n\n"
+        }
+      },
+      "buffer": [
+        "d",
+        "e",
+        "",
+        "",
+        "f"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dip-counted-3-on-text",
+    "buffer": [
+      "a",
+      "b",
+      "c",
+      "",
+      "d",
+      "e",
+      "",
+      "",
+      "f"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "3dip",
+    "groups": [
+      "3dip"
+    ],
+    "note": "the 3rd unit alternates back to a non-blank run — 'd e'",
+    "encodedKeys": "3dip",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\nc\n\nd\ne\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\nc\n\nd\ne\n"
+        }
+      },
+      "buffer": [
+        "",
+        "",
+        "f"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dip-counted-4-on-text",
+    "buffer": [
+      "a",
+      "b",
+      "c",
+      "",
+      "d",
+      "e",
+      "",
+      "",
+      "f"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "4dip",
+    "groups": [
+      "4dip"
+    ],
+    "note": "the 4th unit is the two-line blank run after 'd e', both lines at once",
+    "encodedKeys": "4dip",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\nc\n\nd\ne\n\n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\nc\n\nd\ne\n\n\n"
+        }
+      },
+      "buffer": [
+        "f"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dip-counted-2-on-blank-run",
+    "buffer": [
+      "",
+      "",
+      "a",
+      "b"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "2dip",
+    "groups": [
+      "2dip"
+    ],
+    "note": "starting ON a blank run, `!include && white_in_front` decrements the count by one first (the run itself is \"free\"), so count 2 needs only ONE more unit — the paragraph 'a'/'b' that follows — to consume the whole buffer\n",
+    "encodedKeys": "2dip",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "\n\na\nb\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "\n\na\nb\n"
+        }
+      },
+      "buffer": [
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dip-counted-overshoot-on-blank-run-fails",
+    "buffer": [
+      "",
+      "",
+      "a",
+      "b"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "3dip",
+    "groups": [
+      "3dip"
+    ],
+    "note": "one more than the case above: after the free run and the one paragraph there is nothing left, so `current_par` hits `end_lnum == line_count` and FAILS outright rather than clamping — buffer, cursor and registers all untouched, same as `di(` with no bracket\n",
+    "encodedKeys": "3dip",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "",
+        "",
+        "a",
+        "b"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dip-counted-overshoot-on-whitespace-only-line",
+    "buffer": [
+      "   "
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "\"09dip",
+    "groups": [
+      "\"09dip"
+    ],
+    "note": "HANDOFF's 2026-08-18 triage minimized this from a random fuzz sequence — `\"09dip` on a single whitespace-only line. `white_in_front` is true so the count is 9 - 1 = 8 units needed, and the buffer has none: the very first iteration's `end_lnum == line_count` check fails immediately, before Vim's `current_par` ever touches the cursor. The base engine (no count on `ip` at all) instead emptied the buffer and wrote three registers Vim never writes.\n",
+    "encodedKeys": "\"09dip",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "   "
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dip-counted-exact-count-reaches-last-line",
+    "buffer": [
+      "a",
+      "",
+      "b"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "2dip",
+    "groups": [
+      "2dip"
+    ],
+    "note": "the boundary case the overshoot cases above sit right next to: count 2 lands exactly ON the last line (`end_lnum` reaches `line_count` only as the RESULT of the final iteration, never checked again after), so this succeeds and consumes the whole buffer rather than failing\n",
+    "encodedKeys": "2dip",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\n\n"
+        }
+      },
+      "buffer": [
+        "b"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dap-counted-2",
+    "buffer": [
+      "a",
+      "b",
+      "",
+      "c",
+      "d",
+      "",
+      "e"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "2dap",
+    "groups": [
+      "2dap"
+    ],
+    "encodedKeys": "2dap",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\n\nc\nd\n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\n\nc\nd\n\n"
+        }
+      },
+      "buffer": [
+        "e"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dap-counted-3-reaches-buffer-end",
+    "buffer": [
+      "a",
+      "b",
+      "",
+      "c",
+      "d",
+      "",
+      "e"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "3dap",
+    "groups": [
+      "3dap"
+    ],
+    "note": "one more unit than the case above consumes the trailing paragraph 'e' too, right up to the last line — the \"no empty lines at the end, take some from the start\" fixup is a no-op here since the object already starts at line one\n",
+    "encodedKeys": "3dap",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\n\nc\nd\n\ne\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\n\nc\nd\n\ne\n"
+        }
+      },
+      "buffer": [
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/dap-at-buffer-end-with-trailing-blanks",
+    "buffer": [
+      "a",
+      "b",
+      "",
+      ""
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "dap",
+    "groups": [
+      "dap"
+    ],
+    "note": "uncounted `ap` whose paragraph sits right against a trailing blank run at EOF",
+    "encodedKeys": "dap",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\n\n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\n\n\n"
+        }
+      },
+      "buffer": [
+        ""
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/visual-counted-2ip",
+    "buffer": [
+      "a",
+      "b",
+      "",
+      "c",
+      "d"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "V2ipd",
+    "groups": [
+      "V2ipd"
+    ],
+    "note": "`v2ip`/`V3ap` from a fresh ONE-LINE selection never reaches `current_par`'s \"visual area is more than one line: extend it\" branch (that only triggers once a selection already spans several lines, e.g. a second `ip` press after the first already extended it — a separate, still-open gap, see HANDOFF) — so a single counted call from `v`/`V` takes the exact same path as normal-mode `2dip`/`3dap`, and this engine needs no visual-specific code for it, just a counted `paragraphObject`. Starts from `V` rather than `v`: a charwise `v` selection hits an UNRELATED, pre-existing gap instead — real Vim's `current_par` hardcodes `VIsual_mode = 'V'` (linewise) whenever an object runs in visual mode at all, which this engine does not model, so `vipd` (even uncounted, at the base commit) already diverges on the register's type. Recorded out of scope rather than fixed here.\n",
+    "encodedKeys": "V2ipd",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\n\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\n\n"
+        }
+      },
+      "buffer": [
+        "c",
+        "d"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "textobj/visual-counted-3ap",
+    "buffer": [
+      "a",
+      "b",
+      "",
+      "c",
+      "d",
+      "",
+      "e"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "V3apd",
+    "groups": [
+      "V3apd"
+    ],
+    "encodedKeys": "V3apd",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "a\nb\n\nc\nd\n\ne\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "a\nb\n\nc\nd\n\ne\n"
+        }
+      },
+      "buffer": [
+        ""
       ],
       "cursor": [
         1,

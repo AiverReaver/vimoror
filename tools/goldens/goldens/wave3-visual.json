@@ -2375,5 +2375,85 @@
       "error": "",
       "curswant": 2
     }
+  },
+  {
+    "id": "visual/V-Z-then-invalid-keeps-selection",
+    "buffer": [
+      "one",
+      "two",
+      "three"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "VZxjd",
+    "groups": [
+      "V",
+      "Zx",
+      "jd"
+    ],
+    "note": "`Zx` beeps (an invalid two-key command) without leaving Visual-line mode or dropping the selection — `clearop` resets only the pending operator, never `VIsual_active`. `jd` afterwards (a separate group, detail 9) extends the still-live selection down one line and deletes both, leaving just 'three'; if `Z` had silently left Visual mode, `d` would have nothing to act on but a bare cursor motion's worth of `j`.",
+    "encodedKeys": "VZxjd",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "one\ntwo\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "one\ntwo\n"
+        }
+      },
+      "buffer": [
+        "three"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "visual/v-Z-then-invalid-keeps-charwise-selection",
+    "buffer": [
+      "abcdef"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "vZqlld",
+    "groups": [
+      "v",
+      "Zq",
+      "lld"
+    ],
+    "note": "sibling of visual/V-Z-then-invalid-keeps-selection, charwise instead of linewise",
+    "encodedKeys": "vZqlld",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "abc"
+        },
+        "-": {
+          "type": "v",
+          "text": "abc"
+        }
+      },
+      "buffer": [
+        "def"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
   }
 ]

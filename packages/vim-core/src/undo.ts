@@ -108,13 +108,3 @@ export function undoToSeq(state: UndoState, targetId: number): UndoStep | null {
 
   return { undo: { ...state, current: target.id }, lines: target.lines, cursor };
 }
-
-export function canUndo(state: UndoState): boolean {
-  const node = state.nodes.get(state.current);
-  return node !== undefined && node.parent !== null;
-}
-
-export function canRedo(state: UndoState): boolean {
-  const node = state.nodes.get(state.current);
-  return node !== undefined && node.children.length > 0;
-}
