@@ -303,6 +303,29 @@ describe('playability', () => {
   });
 });
 
+describe('command-used', () => {
+  it('rejects an invalid regex source, with the issue path at the pattern', () => {
+    // An unbalanced `{` is a SyntaxError under the `u` flag specifically —
+    // exactly the mistake an author confusing keys with `shape` would make by
+    // writing a literal `{count}` in a pattern, which is the point.
+    rejects(withBase({ win: [{ kind: 'command-used', pattern: '{count}' }] }), /^win\.0\.pattern: not a valid regular expression/);
+  });
+
+  it('rejects an empty pattern — it would match every resolved command', () => {
+    rejects(withBase({ win: [{ kind: 'command-used', pattern: '' }] }), /^win\.0\.pattern: an empty pattern would match every resolved command/);
+  });
+
+  it('rejects an unknown extra key on a command-used condition', () => {
+    rejects(withBase({ win: [{ kind: 'command-used', pattern: '<C-r>$', shape: '<C-r>' }] }), /^win\.0: Unrecognized key/);
+  });
+
+  it('does not flag a stage whose only win is command-used as won at spawn', () => {
+    // There is no resolved command at spawn (rules only run on ticks), so this
+    // one undecidable condition alone must never trip the won-at-spawn check.
+    expect(issues(withBase({ win: [{ kind: 'command-used', pattern: '<C-r>$' }] }))).toEqual([]);
+  });
+});
+
 describe('options', () => {
   it('fills every :set option from core defaults, overriding only what the stage names', () => {
     // A COMPLETE EditorOptions, not a partial — see the seam test below.

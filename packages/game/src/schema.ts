@@ -167,12 +167,63 @@ const entitySchema = z
  * kills a whole bug class: a goal the player must reach has to be drawn
  * somewhere, and a second copy of its coordinates is a second thing to drift.
  */
+/**
+ * The one place a `command-used` pattern becomes a `RegExp` — `rules.ts`'s
+ * `evalCondition` imports this rather than compiling its own, so parse-time
+ * validity and eval-time behaviour cannot drift apart the way two separate
+ * `new RegExp(source, 'u')` call sites could (a repair-round finding: nothing
+ * in the suite would have caught the two silently disagreeing, e.g. one
+ * dropping the `u` flag — `\p{L}` matches a letter WITH it and matches the
+ * literal text `p{L}` WITHOUT it). `u` is not cosmetic besides: it turns a
+ * stray `{` or an invalid escape into a parse-time error instead of a silent
+ * literal match, which is exactly the mistake an author confusing keys with
+ * `shape` (see the union member's own comment) would make by writing a
+ * literal `{count}` in their pattern.
+ */
+export function compileCommandPattern(source: string): RegExp {
+  return new RegExp(source, 'u');
+}
+
+/**
+ * `command-used`'s pattern, checked in TWO passes: `min(1)` first (an empty
+ * pattern would match every resolved command — the never-fires class this
+ * file exists to prevent, inverted into an always-fires one), then that the
+ * source actually compiles.
+ */
+const commandPatternSchema = z
+  .string()
+  .min(1, 'an empty pattern would match every resolved command')
+  .refine((source) => {
+    try {
+      compileCommandPattern(source);
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'not a valid regular expression source (compiled with the `u` flag)');
+
 const conditionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cursor-on'), entity: z.string().min(1) }).strict(),
   z.object({ kind: z.literal('buffer-equals'), lines: z.array(lineSchema) }).strict(),
   /** The keystroke budget. Hard-fails only on `nomagic`; Wave D owns that dial. */
   z.object({ kind: z.literal('keystrokes-over'), max: z.number().int().positive() }).strict(),
   z.object({ kind: z.literal('threat-reaches-cursor') }).strict(),
+  /**
+   * True on the tick whose OWN resolved command's `keys` matches `pattern`
+   * (`rules.ts`'s `evalCondition` — see there for the failed-command rule).
+   *
+   * Matches `keys`, NOT `shape` (`engine.ts`'s `shapeOf`) — a deliberate
+   * correction of the original plan. Measured: `shape` rewrites every run of
+   * digits to `{count}`, INCLUDING digits inside ex and search text —
+   * `:s/2024/…/g<CR>` shapes to `:s/{count}/…/g<CR>` — so an author's literal
+   * pattern would silently never fire on the very command it names, the
+   * never-fires class this file exists to prevent, and `{count}` is invisible
+   * to an author besides: the `solution` field and the recorder both speak
+   * keys, never shape. A count prefix the author DOES want to admit is the
+   * pattern's own business (`<C-r>$` matches a bare redo, `^\d*<C-r>$` also
+   * admits a counted one).
+   */
+  z.object({ kind: z.literal('command-used'), pattern: commandPatternSchema }).strict(),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -384,7 +435,10 @@ export const stageSchema = stageShape.superRefine((stage, ctx) => {
   // A stage whose win conditions ALL hold at spawn parses perfectly, renders
   // fine, and is over before the player presses anything. Only the statically
   // decidable kinds are judged and every other kind counts as "not yet", so a
-  // stage carrying one runtime condition can never be false-flagged here.
+  // stage carrying one runtime condition can never be false-flagged here —
+  // `command-used` included: there is no command yet at spawn (rules only run
+  // on ticks), so it falls to the `return false` below like `keystrokes-over`
+  // and `threat-reaches-cursor` already did.
   if (
     stage.win.every((c) => {
       if (c.kind === 'buffer-equals') return sameLines(c.lines, stage.buffer);

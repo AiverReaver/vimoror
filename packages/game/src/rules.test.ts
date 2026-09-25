@@ -16,6 +16,11 @@ const ctx = (patch: Partial<RuleContext> = {}): RuleContext => ({
   entities: [goal],
   keystrokes: 0,
   reached: new Set(),
+  // Neutral defaults for `command-used`: a command no shipped pattern in this
+  // file's own tests is written to match, and not failed — a case that cares
+  // patches both explicitly.
+  command: { keys: 'x', keystrokes: 1, shape: 'x' },
+  commandFailed: false,
   ...patch,
 });
 
@@ -50,6 +55,41 @@ describe('evalCondition', () => {
     expect(evalCondition(c, ctx())).toBe(false);
     expect(evalCondition(c, ctx({ reached: new Set(['t']) }))).toBe(true);
   });
+
+  it('command-used matches the resolved KEYS, unanchored', () => {
+    const c = { kind: 'command-used', pattern: '<C-r>$' } as const;
+    expect(evalCondition(c, ctx({ command: { keys: '<C-r>', keystrokes: 1, shape: '<C-r>' } }))).toBe(true);
+    // Unanchored on the left: a count prefix still matches an end-anchored pattern.
+    expect(evalCondition(c, ctx({ command: { keys: '3<C-r>', keystrokes: 2, shape: '{count}<C-r>' } }))).toBe(true);
+    expect(evalCondition(c, ctx({ command: { keys: 'u', keystrokes: 1, shape: 'u' } }))).toBe(false);
+  });
+
+  it('command-used matches keys, NOT shape — digits inside the pattern text are literal', () => {
+    // Measured against `shapeOf`: `:s/2024/x/g<CR>` shapes to
+    // `:s/{count}/x/g<CR>`, which would never match a literal `2024` pattern
+    // if this condition read shape instead of keys.
+    const c = { kind: 'command-used', pattern: '^:s/2024/' } as const;
+    const command = { keys: ':s/2024/x/g<CR>', keystrokes: 15, shape: ':s/{count}/x/g<CR>' };
+    expect(evalCondition(c, ctx({ command }))).toBe(true);
+  });
+
+  it('command-used is false on a FAILED command even when the pattern matches its keys', () => {
+    const c = { kind: 'command-used', pattern: '<C-r>$' } as const;
+    const command = { keys: '<C-r>', keystrokes: 1, shape: '<C-r>' };
+    expect(evalCondition(c, ctx({ command, commandFailed: false }))).toBe(true);
+    expect(evalCondition(c, ctx({ command, commandFailed: true }))).toBe(false);
+  });
+
+  it(
+    "command-used compiles with the SAME 'u' flag schema.ts validated the pattern with " +
+      '(repair-round regression: a hand-rolled second `new RegExp` here could silently drop ' +
+      "it — `\\p{L}` matches a letter WITH `u` and matches the literal text `p{L}` WITHOUT it)",
+    () => {
+      const c = { kind: 'command-used', pattern: '^\\p{L}$' } as const;
+      const command = { keys: 'g', keystrokes: 1, shape: 'g' };
+      expect(evalCondition(c, ctx({ command }))).toBe(true);
+    },
+  );
 });
 
 describe('evaluate', () => {

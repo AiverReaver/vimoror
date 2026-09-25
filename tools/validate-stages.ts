@@ -3,7 +3,11 @@
  *
  * `pnpm validate:stages`
  *
- * Three checks, in cost order.
+ * Four checks. The first three run per file, in cost order, exactly as
+ * before M6; the fourth needs the whole corpus already resolved (schema-valid
+ * AND placed in `content/campaign.json`'s order), so it runs after the
+ * per-file loop despite being the cheapest of the four — `Set` membership
+ * over already-parsed stages, no engine involved.
  *
  * 1. **The schema**, per file.
  * 2. **The two rules a single stage cannot see on its own**: ids are unique
@@ -14,6 +18,22 @@
  *    `GameSession` already is the thing that does it: it builds the engine, hangs
  *    the stage's `KeyPolicy` on it, ticks, and evaluates `rules.ts`. Hand-rolling
  *    those four steps here would be a second copy of the loop to drift from.
+ * 4. **Spaced repetition** (M6 Wave B, `spaced-repetition.ts`): every stage
+ *    from Act II on must ship a solution that presses at least one key some
+ *    EARLIER campaign stage teaches. The pure rule lives in its own module
+ *    because this file runs top-level code and calls `process.exit`, which a
+ *    test cannot import — `spaced-repetition.test.ts` covers the rule itself.
+ *
+ *    **What this check does with a stage it cannot place in the manifest**:
+ *    skips it, silently, by construction — it only ever builds its ordered
+ *    list from `content/campaign.json`'s own ids, resolved against stages that
+ *    already passed checks 1–3 above. A manifest id with no successfully
+ *    parsed stage (unparseable, or simply missing) and a stage file the
+ *    manifest never lists are BOTH already `apps/web/src/campaign.test.ts`'s
+ *    job (`missing`/`unlisted`) — re-flagging either here would be the same
+ *    problem reported twice under two different names. A stage that fails
+ *    checks 1–3 is already in `problems` by the time this runs, so it is
+ *    skipped here for the same reason: one failure per real defect.
  *
  * The replay runs at **all three difficulties**, which costs one loop and buys
  * M2's fourth done-line criterion as a standing CI check ("the same stage runs
@@ -45,15 +65,18 @@ import {
   type Difficulty,
   type Stage,
 } from '../packages/game/src/index.ts';
+import { spacedRepetitionProblems } from './spaced-repetition.ts';
 
 /** Strictest last, so a budget failure reads as the escalation it is. */
 const PRESETS: readonly Difficulty[] = ['verymagic', 'magic', 'nomagic'];
 
 const STAGES_DIR = fileURLToPath(new URL('../content/stages', import.meta.url));
+const CAMPAIGN_PATH = fileURLToPath(new URL('../content/campaign.json', import.meta.url));
 
 type Problem = { readonly file: string; readonly detail: string };
 
-function checkStage(file: string, problems: Problem[]): string | undefined {
+/** `byId` collects every successfully parsed stage, for the spaced-repetition pass below. */
+function checkStage(file: string, problems: Problem[], byId: Map<string, Stage>): string | undefined {
   const path = join(STAGES_DIR, file);
 
   let raw: unknown;
@@ -80,6 +103,7 @@ function checkStage(file: string, problems: Problem[]): string | undefined {
   }
 
   replaySolution(result.data, file, problems);
+  byId.set(result.data.id, result.data);
 
   return result.data.id;
 }
@@ -118,13 +142,24 @@ const files = readdirSync(STAGES_DIR)
 
 const problems: Problem[] = [];
 const seen = new Map<string, string>();
+const byId = new Map<string, Stage>();
 
 for (const file of files) {
-  const id = checkStage(file, problems);
+  const id = checkStage(file, problems, byId);
   if (id === undefined) continue;
   const previous = seen.get(id);
   if (previous !== undefined) problems.push({ file, detail: `  duplicate stage id "${id}", already used by ${previous}` });
   else seen.set(id, file);
+}
+
+// Check 4: spaced repetition, over the corpus in MANIFEST order. An id the
+// manifest lists but `byId` has no entry for (unparseable, or simply absent
+// from `content/stages/`) is skipped here — see the header for why that is
+// not a second report of the same defect.
+const manifest = JSON.parse(readFileSync(CAMPAIGN_PATH, 'utf8')) as { stages: string[] };
+const campaignStages = manifest.stages.map((id) => byId.get(id)).filter((s): s is Stage => s !== undefined);
+for (const { stageId, detail } of spacedRepetitionProblems(campaignStages)) {
+  problems.push({ file: `${stageId}.json`, detail });
 }
 
 for (const { file, detail } of problems) console.error(`${file}\n${detail}`);

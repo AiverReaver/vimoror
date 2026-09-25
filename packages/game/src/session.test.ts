@@ -270,6 +270,297 @@ describe('act2-grammar-awakens end to end', () => {
   });
 });
 
+describe('command-used', () => {
+  /**
+   * `entities`/`win` here exist only so the stage parses and never wins by
+   * accident mid-probe — `buffer-equals` against a string none of these routes
+   * ever produces. This group's whole point is the `Tick.command.keys` field,
+   * never the outcome.
+   */
+  const keysProbe = (): Stage =>
+    parseStage({
+      id: 'keys-probe',
+      act: 1,
+      title: 'Keys Probe',
+      buffer: ['aaaa'],
+      par: 40,
+      solution: 'x',
+      win: [{ kind: 'buffer-equals', lines: ['unreachable'] }],
+    });
+
+  it(
+    'qa…q, @a, 2@a, @@ each resolve as their own command — the exact shape ' +
+      'measured against a bare VimEngine before this kind was built on it',
+    () => {
+      const session = new GameSession(keysProbe());
+      const events = session.feedKeys('qaxq@a2@a@@');
+      expect(ofType(events, 'Tick').map((t) => t.command.keys)).toEqual(['qa', 'x', 'q', '@a', '2@a', '@@']);
+    },
+  );
+
+  it(':w<CR> resolves as one command, and BufferSaved precedes its Tick in the same feed', () => {
+    const session = new GameSession(keysProbe());
+    const events = session.feedKeys(':w<CR>');
+    expect(events.map((e) => e.type)).toEqual(['BufferSaved', 'Tick']);
+    expect(ofType(events, 'Tick')[0]?.command.keys).toBe(':w<CR>');
+  });
+
+  it('u, 3u, <C-r>, 3<C-r> each resolve as ONE command carrying their own count prefix verbatim', () => {
+    // Four undoable edits first, so undo/redo below have real history to walk
+    // — irrelevant to what is being pinned (the `keys` string), but without it
+    // every one of these would fail on `nothing-to-undo`/`nothing-to-redo`,
+    // which `command-used` treats identically to any other failure and this
+    // test is not the one guarding that.
+    const session = new GameSession(keysProbe());
+    session.feedKeys('xxxx');
+    for (const keys of ['u', '3u', '<C-r>', '3<C-r>']) {
+      const events = session.feedKeys(keys);
+      expect(ofType(events, 'Tick').map((t) => t.command.keys)).toEqual([keys]);
+    }
+  });
+
+  it(':%s/…/gc<CR> with confirm answers resolves as ONE command whose keys carry the answers', () => {
+    // Two lines, one `a` each: `y` on the first match, `n` on the second, and
+    // the loop is out of matches — the confirm session ends there, so `yn` is
+    // the WHOLE session, not a prefix of one still waiting on more responses.
+    const stage = parseStage({
+      id: 'confirm-probe',
+      act: 1,
+      title: 'Confirm Probe',
+      buffer: ['a', 'a'],
+      par: 20,
+      solution: 'x',
+      win: [{ kind: 'buffer-equals', lines: ['unreachable'] }],
+    });
+    const session = new GameSession(stage);
+    const events = session.feedKeys(':%s/a/b/gc<CR>yn');
+    const ticks = ofType(events, 'Tick');
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0]?.command.keys).toBe(':%s/a/b/gc<CR>yn');
+    // 'y' took the first match, 'n' declined the second.
+    expect(session.engine.lines).toEqual(['b', 'a']);
+  });
+
+  describe('the undo boss fixture', () => {
+    /**
+     * `x` empties the one-character buffer — that is `X`, the `buffer-equals`
+     * half of `win`. Reaching it by retyping is always available (it is one
+     * `x` away from spawn); reaching it by REDO is the beat this condition
+     * exists to require, so `win` also needs the tick's own command to have
+     * been a working `<C-r>`.
+     */
+    const undoBoss = (): Stage =>
+      parseStage({
+        id: 'undo-boss',
+        act: 3,
+        title: 'Undo Boss',
+        buffer: ['a'],
+        par: 10,
+        solution: 'xu<C-r>',
+        win: [
+          { kind: 'buffer-equals', lines: [''] },
+          { kind: 'command-used', pattern: '<C-r>$' },
+        ],
+      });
+
+    it('the redo route wins: edit, undo, redo', () => {
+      const session = new GameSession(undoBoss());
+      const events = session.feedKeys('xu<C-r>');
+      expect(session.outcome).toEqual({ status: 'won' });
+      // Not won before the redo — buffer-equals alone is not enough.
+      const outcomes = ofType(events, 'OutcomeDecided');
+      expect(outcomes).toHaveLength(1);
+    });
+
+    it('retyping X — the same edit, with no redo in the route — does NOT win', () => {
+      const session = new GameSession(undoBoss());
+      session.feedKeys('x'); // buffer is now '' — buffer-equals holds, command-used does not
+      expect(session.outcome).toEqual({ status: 'playing' });
+    });
+
+    it('retyping X and then a <C-r> that fails (nothing to redo yet) does NOT win', () => {
+      const session = new GameSession(undoBoss());
+      const events = session.feedKeys('x<C-r>'); // no `u` before it — nothing to redo
+      expect(ofType(events, 'CommandRefused').map((e) => e.reason)).toContain('nothing-to-redo');
+      expect(session.outcome).toEqual({ status: 'playing' });
+    });
+
+    it('a counted redo wins too — the pattern is unanchored on the left, by design', () => {
+      // Two changes, so `2u` and `2<C-r>` are both exact: M6 Wave A made a count
+      // real for undo and redo, and an exact count never beeps.
+      const session = new GameSession(parseStage({ ...undoBoss(), buffer: ['ab'], solution: 'xx2u2<C-r>' }));
+      session.feedKeys('xx2u2<C-r>');
+      expect(session.outcome).toEqual({ status: 'won' });
+    });
+
+    it('an OVERSHOOTING counted redo does not win, though it redid something', () => {
+      // M6 Wave A: `3<C-r>` with one change to redo redoes it and then beeps,
+      // emitting `InvalidCommand` for the whole command — so the buffer reaches
+      // X on a tick whose command FAILED. The conservative reading (rules.ts):
+      // a command that beeped was not "used". The player is not stuck — the
+      // hint from X is `u`, since `u <C-r>` replays the rest of the route.
+      const session = new GameSession(undoBoss());
+      const events = session.feedKeys('xu3<C-r>');
+      expect(session.engine.lines).toEqual(['']);
+      expect(ofType(events, 'CommandRefused').map((e) => e.reason)).toContain('nothing-to-redo');
+      expect(session.outcome).toEqual({ status: 'playing' });
+      expect(new GameSession(undoBoss(), { difficulty: 'magic' }).hint()?.keys).toBe('x');
+      const stuck = new GameSession(undoBoss(), { difficulty: 'magic' });
+      stuck.feedKeys('xu3<C-r>');
+      expect(stuck.hint()?.keys).toBe('u');
+    });
+  });
+
+  it('a beat fires exactly once, on the matching tick, and not on a failed match', () => {
+    const stage = parseStage({
+      id: 'beat-probe',
+      act: 3,
+      title: 'Beat Probe',
+      buffer: ['a'],
+      par: 10,
+      solution: 'xu<C-r>',
+      win: [{ kind: 'buffer-equals', lines: ['unreachable'] }],
+      beats: [{ id: 'redo-glimpse', text: 'It came back the way you sent it away.', startling: false, on: { kind: 'command-used', pattern: '<C-r>$' } }],
+    });
+    const session = new GameSession(stage);
+    // A failing <C-r> — nothing to redo — must not fire the beat.
+    const failed = session.feed('<C-r>');
+    expect(ofType(failed, 'BeatFired')).toHaveLength(0);
+    session.feedKeys('xu'); // now there IS something to redo
+    const succeeded = session.feed('<C-r>');
+    expect(ofType(succeeded, 'BeatFired').map((e) => e.beat.id)).toEqual(['redo-glimpse']);
+    // And not again on a second matching tick — `firedBeats` already has it.
+    session.feedKeys('u');
+    const again = session.feed('<C-r>');
+    expect(ofType(again, 'BeatFired')).toHaveLength(0);
+  });
+
+  it('a lose on command-used loses with `by` naming it', () => {
+    const stage = parseStage({
+      id: 'lose-probe',
+      act: 3,
+      title: 'Lose Probe',
+      buffer: ['a'],
+      par: 10,
+      solution: 'xu<C-r>',
+      win: [{ kind: 'buffer-equals', lines: ['unreachable'] }],
+      lose: [{ kind: 'command-used', pattern: '<C-r>$' }],
+    });
+    const session = new GameSession(stage);
+    session.feedKeys('xu');
+    session.feed('<C-r>');
+    expect(session.outcome).toEqual({ status: 'lost', by: { kind: 'command-used', pattern: '<C-r>$' } });
+  });
+
+  it(':w<CR> is matchable, and BufferSaved still passes through on the winning tick', () => {
+    const stage = parseStage({
+      id: 'save-probe',
+      act: 6,
+      title: 'Save Probe',
+      buffer: ['a'],
+      par: 10,
+      solution: ':w<CR>',
+      win: [{ kind: 'command-used', pattern: '^:w<CR>$' }],
+    });
+    const session = new GameSession(stage);
+    const events = session.feedKeys(':w<CR>');
+    expect(events).toContainEqual({ type: 'BufferSaved', force: false });
+    expect(session.outcome).toEqual({ status: 'won' });
+  });
+
+  it(
+    'a failed motion on verymagic still counts as failed for command-used, even though ' +
+      "`silenceFailedMotions` hides its CommandRefused — repair-round regression: `#tick` " +
+      'must see `commandFailed` regardless of whether the event that says so ever left `feed`',
+    () => {
+      // `h` at 0:0 is `motion-failed` — verymagic's own silencing swallows the
+      // `CommandRefused` event for exactly that reason, but the motion still
+      // failed, and `commandFailed` must still reach `rules.ts`'s `evalCondition`
+      // (decision #4's explicit "must still count as failed on verymagic").
+      const stage = parseStage({
+        id: 'verymagic-silenced-probe',
+        act: 1,
+        title: 'Verymagic Silenced Probe',
+        buffer: ['a'],
+        par: 10,
+        solution: 'x',
+        win: [{ kind: 'command-used', pattern: '^h$' }],
+      });
+      const session = new GameSession(stage, { difficulty: 'verymagic' });
+      const events = session.feed('h');
+      // The silence really did apply — this is the branch the regression targets.
+      expect(ofType(events, 'CommandRefused')).toHaveLength(0);
+      // A failed `h` still resolved, so `command-used '^h$'` saw a matching
+      // `keys` — and must still lose to `commandFailed`.
+      expect(ofType(events, 'Tick')).toHaveLength(1);
+      expect(session.outcome).toEqual({ status: 'playing' });
+    },
+  );
+
+  it(
+    "a replay's own inner failure is invisible to command-used — repair-round regression: " +
+      'a macro that CLIPS a motion partway through its body must still satisfy a pattern ' +
+      'written for the macro itself, per decision #5\'s ceiling ("@a resolves as keys @a ' +
+      'whatever its body did")',
+    () => {
+      // Record `ll` into register a on a 2-char line: the first `l` moves the
+      // cursor onto the last column, the second `l` is `motion-failed` (nowhere
+      // left to go) — recording an INVALID inner keystroke, same as any typed
+      // one. Replaying it with `@a` re-runs that same failing `l` internally
+      // (`engine.ts` `feed`'s own comment: a replay surfaces its inner keys'
+      // rejections through this event stream) and halts, but `@a` ITSELF still
+      // resolves and ticks — core's `doMacroReplay` returns normally, it does
+      // not raise a SECOND `InvalidCommand` for the outer `@a`. Before this
+      // repair, `session.ts#feed` set one `commandFailed` boolean for the whole
+      // `feed()` call, so the inner `l`'s failure wrongly failed the outer
+      // `@a`'s own tick and the macro beat could never fire.
+      const stage = parseStage({
+        id: 'macro-inner-failure-probe',
+        act: 5,
+        title: 'Macro Inner Failure Probe',
+        buffer: ['ab'],
+        par: 10,
+        solution: 'qallq@a',
+        win: [{ kind: 'command-used', pattern: '^@a$' }],
+      });
+      const session = new GameSession(stage);
+      session.feedKeys('qallq'); // record: l succeeds, l fails (motion-failed) — recording still stops normally
+      expect(session.outcome).toEqual({ status: 'playing' });
+      const events = session.feedKeys('@a');
+      // The inner failure really did surface — this is the branch under test.
+      expect(ofType(events, 'CommandRefused').map((e) => e.reason)).toContain('motion-failed');
+      // ...but it is the INNER `l`'s failure, not `@a`'s own — the outer
+      // replay still resolves as a working command and the win fires.
+      expect(ofType(events, 'Tick').map((t) => t.command.keys)).toEqual(['@a']);
+      expect(session.outcome).toEqual({ status: 'won' });
+    },
+  );
+
+  it('a failed command whose InvalidCommand keys are not its typed keys still counts as failed', () => {
+    // Measured: a put from an empty register reports `""p` for a typed `p` or
+    // `2p`, and a visual put reports `""p` while resolving as `vp`/`Vp`. A keys
+    // comparison alone would call all four "not this command's own failure" and
+    // let a put that put nothing satisfy a pattern written for it.
+    for (const keys of ['p', '2p', 'vp', 'Vp']) {
+      const stage = parseStage({
+        id: 'failed-put-probe',
+        act: 2,
+        title: 'Failed Put Probe',
+        buffer: ['ab'],
+        par: 10,
+        solution: 'yyp',
+        win: [{ kind: 'command-used', pattern: 'p$' }],
+      });
+      const session = new GameSession(stage);
+      const events = session.feedKeys(keys);
+      expect(ofType(events, 'CommandRefused').map((e) => e.reason), keys).toEqual(['empty-register']);
+      expect(session.outcome, keys).toEqual({ status: 'playing' });
+      session.feedKeys('yyp');
+      expect(session.outcome, keys).toEqual({ status: 'won' });
+    }
+  });
+});
+
 describe('the dials', () => {
   /** 19 wasted `h`s and then the real route: wins, but 21 keystrokes against a budget of 20. */
   const WASTEFUL = 'h'.repeat(19) + 'G$';
@@ -324,6 +615,105 @@ describe('the dials', () => {
     session.feedKeys('2u'); // counted undo: shape `{count}u`
     expect(session.score.undos).toBe(1);
     expect(session.score.clean).toBe(false);
+  });
+
+  describe('an undo the stage TEACHES is not counted (M6-PLAN fact 6)', () => {
+    /**
+     * `x` deletes `a` -> "bcdef"; `u` undoes -> "abcdef"; `<C-r>` redoes ->
+     * "bcdef" again — the redone buffer is IDENTICAL to the buffer right after
+     * `x`, so a win condition cannot key off buffer content here without
+     * winning (and freezing the session) one keystroke early. `goal` sits at
+     * col 5 ('f'), which none of `x`/`u`/`<C-r>` ever moves the cursor onto —
+     * an unreachable win keeps the session `playing` for the whole route so
+     * these tests can read `score` after every key, exactly like the tally
+     * itself does.
+     */
+    const undoLesson = (teaches: readonly string[]) =>
+      parseStage({
+        id: 'undo-lesson',
+        act: 1,
+        title: 'Undo Lesson',
+        buffer: ['abcdef'],
+        entities: [{ id: 'goal', kind: 'goal', at: { line: 0, col: 5 }, glyph: 'X' }],
+        par: 5,
+        solution: 'xu<C-r>',
+        teachesKeys: teaches,
+        win: [{ kind: 'cursor-on', entity: 'goal' }],
+      });
+
+    it('is clean on magic and nomagic, playing the taught edit/u/<C-r> route', () => {
+      for (const difficulty of ['magic', 'nomagic'] as const) {
+        const session = new GameSession(undoLesson(['u', '<C-r>']), { difficulty });
+        session.feedKeys('xu<C-r>');
+        expect(session.outcome).toEqual({ status: 'playing' }); // goal never reached — see fixture note
+        expect(session.score.undos).toBe(0);
+        expect(session.score.clean).toBe(true);
+      }
+    });
+
+    it('is NOT clean on verymagic — hints are always on screen regardless (unchanged)', () => {
+      const session = new GameSession(undoLesson(['u', '<C-r>']), { difficulty: 'verymagic' });
+      session.feedKeys('xu<C-r>');
+      expect(session.score.undos).toBe(0); // the exemption itself still holds
+      expect(session.score.clean).toBe(false); // but verymagic's own rule still breaks it
+    });
+
+    it('a counted undo and a registered undo are exempt too — same shape, same lesson', () => {
+      const countedSession = new GameSession(undoLesson(['u', '<C-r>']));
+      countedSession.feedKeys('x3u'); // {count}u strips to the same base shape as `u`
+      expect(countedSession.score.undos).toBe(0);
+
+      const registerSession = new GameSession(undoLesson(['u', '<C-r>']));
+      registerSession.feedKeys('x"au'); // "au strips to `u` too
+      expect(registerSession.score.undos).toBe(0);
+    });
+
+    it('teaching only `u` does not exempt `<C-r>`', () => {
+      const session = new GameSession(undoLesson(['u'])); // <C-r> deliberately NOT taught
+      session.feedKeys('xu<C-r>');
+      expect(session.score.undos).toBe(1); // the `u` was free; the `<C-r>` was not
+    });
+
+    it('a stage that teaches nothing undo-ish is unchanged', () => {
+      // The pre-existing fixture above, re-run to prove the new code path is a
+      // no-op when `teachesKeys` has nothing to do with undo.
+      const stage = parseStage({
+        id: 'undoable-untaught',
+        act: 1,
+        title: 'Undoable, Untaught',
+        buffer: ['abcdef'],
+        par: 4,
+        solution: 'xxx',
+        win: [{ kind: 'buffer-equals', lines: ['def'] }],
+      });
+      const session = new GameSession(stage);
+      session.feedKeys('xx');
+      session.feedKeys('2u');
+      expect(session.score.undos).toBe(1);
+      expect(session.score.clean).toBe(false);
+    });
+
+    it('snapshot -> restore carries the right undo count either way', () => {
+      const stage = undoLesson(['u', '<C-r>']);
+      const live = new GameSession(stage);
+      live.feed('x');
+      live.feed('u'); // exempt: taught
+      const restored = GameSession.restore(stage, live.snapshot());
+      expect(restored.score.undos).toBe(0);
+      restored.feed('<C-r>'); // exempt too
+      expect(restored.score.undos).toBe(0);
+
+      // And restoring a session whose earlier undo WAS counted keeps counting it
+      // — the taught set is re-derived from the (restored) stage, not carried.
+      const untaught = undoLesson(['u']); // <C-r> not taught here
+      const liveUntaught = new GameSession(untaught);
+      liveUntaught.feed('x');
+      liveUntaught.feed('u'); // exempt
+      liveUntaught.feed('<C-r>'); // not exempt: <C-r> untaught here
+      expect(liveUntaught.score.undos).toBe(1);
+      const restoredUntaught = GameSession.restore(untaught, liveUntaught.snapshot());
+      expect(restoredUntaught.score.undos).toBe(1);
+    });
   });
 
   it('verymagic swallows the failure LINE and nothing else about the failure', () => {
@@ -726,5 +1116,146 @@ describe('the nine pieces of session state a reload used to drop', () => {
     expect(() => GameSession.restore(loadStage('act1-two-worlds.json'), snap)).toThrow(
       /belongs to stage "act1-four-directions", not "act1-two-worlds"/,
     );
+  });
+});
+
+/**
+ * M6 Wave B integration: each of the three tracks above (`command-used`,
+ * hidden-state hints, the taught-undo exemption) was tested alone. These are
+ * the interactions a content wave actually hits, where two tracks' changes
+ * sit on the same tick or the same hint call.
+ */
+describe('M6 Wave B — cross-track interactions', () => {
+  describe('the undo boss, whole: taught undo/redo (debts) + command-used win (cmd) + hidden-state hints (hints)', () => {
+    /**
+     * `teachesKeys` makes the solution's own `u`/`<C-r>` exempt from the undo
+     * penalty (`scoring.ts`'s fourth rule); `win`'s second clause requires the
+     * WINNING tick's own command to have been a working `<C-r>`, not merely a
+     * route that reaches the same buffer (`x` alone already empties it); and
+     * `hint()` must replay the player's real undo tree to tell "after `u`,
+     * still needs `<C-r>`" apart from spawn — both leave buffer `'a'`, cursor
+     * `0:0`, which a buffer/cursor-only hint cannot distinguish.
+     */
+    const undoBossWhole = (): Stage =>
+      parseStage({
+        id: 'undo-boss-whole',
+        act: 3,
+        title: 'Undo Boss, Whole',
+        buffer: ['a'],
+        par: 10,
+        solution: 'xu<C-r>',
+        teachesKeys: ['u', '<C-r>'],
+        win: [
+          { kind: 'buffer-equals', lines: [''] },
+          { kind: 'command-used', pattern: '<C-r>$' },
+        ],
+      });
+
+    it('the route wins at all three presets', () => {
+      for (const difficulty of ['verymagic', 'magic', 'nomagic'] as const) {
+        const session = new GameSession(undoBossWhole(), { difficulty });
+        session.feedKeys('xu<C-r>');
+        expect(session.outcome).toEqual({ status: 'won' });
+      }
+    });
+
+    it('the retype route (just x) does not win, at any preset — buffer-equals alone is not enough', () => {
+      for (const difficulty of ['verymagic', 'magic', 'nomagic'] as const) {
+        const session = new GameSession(undoBossWhole(), { difficulty });
+        session.feedKeys('x');
+        expect(session.outcome).toEqual({ status: 'playing' });
+      }
+    });
+
+    it('on magic, hint() at spawn is x (the route\'s first command), and after xu it is <C-r>', () => {
+      const session = new GameSession(undoBossWhole(), { difficulty: 'magic' });
+      expect(session.hint()?.keys).toBe('x');
+      session.feed('x');
+      session.feed('u');
+      // Buffer/cursor right after `u` are back at spawn's — a hint that only
+      // replayed buffer/cursor could not tell "redo it" (this route, 1 command
+      // left) from "type it again" (spawn, 3 commands left) apart. Only a
+      // replay of the real undo tree gets `<C-r>` here.
+      expect(session.hint()?.keys).toBe('<C-r>');
+    });
+
+    it('played without hints, the route is clean on magic and nomagic — the taught undo/redo costs nothing', () => {
+      for (const difficulty of ['magic', 'nomagic'] as const) {
+        const session = new GameSession(undoBossWhole(), { difficulty });
+        session.feedKeys('xu<C-r>');
+        expect(session.outcome).toEqual({ status: 'won' });
+        expect(session.score.clean).toBe(true);
+      }
+    });
+  });
+
+  describe("Act VI's shape: command-used for :w<CR> (cmd), hinted at the pre-save state (hints)", () => {
+    it('hints :w<CR> right before it is pressed, the route wins, and BufferSaved still arrives', () => {
+      // Without `command-used`, a stage whose win only needs `:w<CR>`'s EFFECT
+      // has to fake a floor (a keystroke count, a buffer that only settles on
+      // save) to keep the session `playing` up to the save — `command-used`
+      // lets Act VI's actual shape be stated directly: the win needs the SAVE
+      // ITSELF to have happened, not just a buffer that could have been saved.
+      const stage = parseStage({
+        id: 'act-vi-save',
+        act: 6,
+        title: 'Act VI Save',
+        buffer: ['ab'],
+        par: 4,
+        solution: 'x:w<CR>',
+        win: [
+          { kind: 'buffer-equals', lines: ['b'] },
+          { kind: 'command-used', pattern: '^:w<CR>$' },
+        ],
+      });
+      const session = new GameSession(stage);
+      session.feed('x');
+      // Buffer already reads 'b' — buffer-equals holds — but command-used does
+      // not yet, so the session is still playing right where `:w<CR>` is due.
+      expect(session.outcome).toEqual({ status: 'playing' });
+      expect(session.engine.lines).toEqual(['b']);
+      // `:w` changes neither buffer nor cursor, so the pre-`:w` and post-`:w`
+      // states are buffer/cursor-identical — `HintOptions.skipSolved` is what
+      // keeps this from reporting nothing at all (`hints.ts`'s header).
+      expect(session.hint()).toEqual({ keys: ':w<CR>', index: 1, total: 2, onPath: true });
+      const events = session.feedKeys(':w<CR>');
+      expect(events).toContainEqual({ type: 'BufferSaved', force: false });
+      expect(session.outcome).toEqual({ status: 'won' });
+    });
+  });
+
+  describe("the macro beat's shape: command-used for @a (cmd) fires only on the replay, hinted at every prefix (hints)", () => {
+    it('a beat on @a does not fire on qa or q, fires once the macro actually runs, and hint() is right at each step', () => {
+      const stage = parseStage({
+        id: 'macro-beat',
+        act: 5,
+        title: 'Macro Beat',
+        buffer: ['hello'],
+        par: 6,
+        solution: 'qaxq@a',
+        win: [{ kind: 'buffer-equals', lines: ['definitely-not-the-buffer'] }], // never holds — the beat is what's under test
+        beats: [{ id: 'macro-ran', text: 'The recording plays back.', startling: false, on: { kind: 'command-used', pattern: '^@a$' } }],
+      });
+      const session = new GameSession(stage);
+
+      expect(session.hint()?.keys).toBe('qa');
+      // `qa` is two keystrokes (register-start `q`, then the letter `a`), so
+      // this goes through `feedKeys`, not a single `feed` — `feed` takes ONE
+      // `KeyToken`, and `qa` fed as one would-be token is not a key at all.
+      expect(ofType(session.feedKeys('qa'), 'BeatFired')).toHaveLength(0);
+      expect(session.hint()?.keys).toBe('x');
+
+      expect(ofType(session.feed('x'), 'BeatFired')).toHaveLength(0);
+      expect(session.hint()?.keys).toBe('q');
+
+      // Stopping the recording is the same kind of buffer/cursor no-op as
+      // starting it — and it is not the macro running, so no beat here either.
+      expect(ofType(session.feed('q'), 'BeatFired')).toHaveLength(0);
+      expect(session.hint()?.keys).toBe('@a');
+
+      // The replay itself: the beat fires exactly here. `@a` is two keystrokes
+      // too (`@`, then the register letter), so `feedKeys` again.
+      expect(ofType(session.feedKeys('@a'), 'BeatFired').map((e) => e.beat.id)).toEqual(['macro-ran']);
+    });
   });
 });

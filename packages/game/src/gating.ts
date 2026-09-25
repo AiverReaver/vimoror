@@ -8,11 +8,13 @@
  * point of gating: a locked key teaches, a beep does not.
  *
  * The map is a total `Record<InvalidReason, string>`, deliberately: core's
- * union is 16 members wide and documented as load-bearing for exactly this
- * file, so a 17th reason added later is a COMPILE error here rather than a
- * silent generic message. These lines are the mechanical layer's defaults,
- * written in Acts I–III's restrained register; M5/M6 own the real copy and
- * per-stage overrides are a content-milestone concern, not a Wave C one.
+ * union is 17 members wide (`types.ts:61-91`, corrected at M6 Wave B — this
+ * comment said 16, which M5 found and left "for whoever next edits this
+ * file") and documented as load-bearing for exactly this file, so an 18th
+ * reason added later is a COMPILE error here rather than a silent generic
+ * message. These lines are the mechanical layer's defaults, written in Acts
+ * I–III's restrained register; M5/M6 own the real copy and per-stage
+ * overrides are a content-milestone concern, not a Wave C one.
  */
 
 import type { InvalidReason, KeyPolicy } from '@vimorror/core';

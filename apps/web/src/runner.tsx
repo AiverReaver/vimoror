@@ -91,6 +91,11 @@ function lossLine(by: Condition): string {
       return 'You came to rest somewhere that had been waiting for you to.';
     case 'buffer-equals':
       return 'The text settled into a shape that was not yours.';
+    case 'command-used':
+      // Not "motion" — `command-used` matches ANY resolved command (`:w<CR>`,
+      // `@a`, a redo), not only Vim motions in this codebase's own careful
+      // sense of the word (see verymagic's "motions clamp instead of failing").
+      return 'That exact sequence was the whole trap. The room was listening for what you typed, not for you.';
   }
 }
 

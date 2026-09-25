@@ -5,7 +5,7 @@
  * They share a panel because they share that vocabulary: `conditionSchema` is a
  * single discriminated union with three consumers, and the file's own header says
  * why ("a trigger with no beat attached has nothing to do"). One
- * `ConditionEditor` therefore serves all three, and a fifth condition kind
+ * `ConditionEditor` therefore serves all three, and a sixth condition kind
  * becomes authorable in every one of them at once — with `CONDITION_KINDS`'s
  * compile-time guard in `draft.ts` making sure it cannot be added to the schema
  * and forgotten here.
@@ -93,6 +93,18 @@ function ConditionEditor({
       ) : null}
       {known === 'threat-reaches-cursor' ? (
         <p className="note">fires when a threat steps onto the cursor. needs a threat entity drawn.</p>
+      ) : null}
+      {known === 'command-used' ? (
+        <TextField
+          label="pattern"
+          value={(condition as { pattern?: unknown }).pattern}
+          hint="a regular expression over the command's keys as typed, e.g. <C-r>$"
+          // `pattern as string`, not `pattern ?? ''` — an emptied box is an
+          // ABSENT field (fields.tsx's own rule), same as `max` below. Substituting
+          // `''` would report the schema's "empty pattern" message instead of the
+          // conventional "Required" every other cleared required field shows.
+          onChange={(pattern) => onChange({ kind: 'command-used', pattern: pattern as string })}
+        />
       ) : null}
     </div>
   );

@@ -1,4 +1,4 @@
-# HANDOFF — M0 through **M5 complete** (2026-09-06)
+# HANDOFF — M0 through **M5 complete** (2026-09-06); **M6 Waves A–B done** (2026-09-25)
 
 Read this first when continuing work. The plan of record is `MergedPlan.md`;
 the tracking doc is `docs/CHECKLIST.md`; the harness gospel is
@@ -53,6 +53,15 @@ pnpm goldens:generate && pnpm test && pnpm typecheck && pnpm goldens:verify
 ```bash
 pnpm test:e2e
 ```
+
+  **Current as of M6 Wave B (2026-09-25): 1200 goldens and 1855 tests.** Wave A
+  added 41 goldens and 15 `semantics.test.ts` cases for counted `u`/`<C-r>`,
+  `aw` across an empty line, counted `ip`/`ap`, and `ZZ`/`ZQ`, and all 1159
+  earlier goldens stayed byte-identical. Wave B added 70 tests and no goldens:
+  the `command-used` condition, hints that replay hidden state, the clean-run
+  exemption and the spaced-repetition check. `pnpm validate:stages` now runs a
+  fourth check. `docs/CHECKLIST.md`'s M6 Wave A and Wave B blocks have the
+  record. The history below stops at M5.
 
   **1159 goldens, isolation verified** (every case re-run in its own Vim process
   and diffed). Nothing is mid-flight. The count has moved once since M0's 1153,
@@ -209,7 +218,9 @@ the hand probe looked like regressions from the fix for exactly this reason:
 they were already failing on the register, and the fix only made the existing
 error visible in a second field.
 
-**Two bugs isolated but NOT fixed**, both minimized and ready to pick up:
+**Two bugs isolated but NOT fixed** at the time — **both fixed at M6 Wave A
+(2026-09-25)**, ported from Vim 9.1.1752's `end_word` and `current_par`. The
+bullets are kept because the measurements are still the ones the goldens pin:
 
 - **`aw`/`aW` aborts where Vim succeeds when the walk crosses onto an empty
   line.** Measured: `['   ', '']` `yaW` yanks charwise in Vim and aborts here;
@@ -231,6 +242,48 @@ test:fuzz` currently exits non-zero over a full 10k run for exactly this
 reason; treat that as expected, live state, not a regression, until each one
 is either confirmed as a bug and fixed or confirmed as a fuzzer-alphabet
 artifact and excluded.
+
+**What M6 Wave A's fuzz pass found (2026-09-25), all pre-existing and all still
+open.** Seed 1 went **1785 → 1537** (252 ids fixed, measured against a baseline
+re-taken at `fbfedd3`). Four ids newly failed, and each was prefix-minimized to
+an older bug that a correct fix had been hiding. Two wrongs had cancelled at
+base. Every case below fails identically at `fbfedd3`:
+
+- **`{count}g-`/`g+` overshoot is a no-op; Vim clamps.** `doUndoSeq` does one
+  `undoToSeq(current + delta)` lookup and fails when that node does not exist,
+  where Vim's `undo_time` walks to the nearest one. `['aaa','bbb']` at `[1,1]`
+  with groups `['x','j','x','5g-']`: Vim gives `['aaa','bbb']` at 0:0; the
+  engine is left at `['aa','bb']`. This is the bug behind fuzz `c-1720`, which
+  the old uncounted `9g~ip` had masked by minting a spurious undo node.
+- **`{count}_` from the LAST line clamps; Vim fails.** It is the `+`/`-` shape
+  4g fixed in `moveLineDownFirstNonBlank`. `['tb axg']` at col 5, `2_`: Vim
+  stays put, the engine goes to col 0. Fuzz `c-2935`.
+- **`{count}gE` past the buffer start lands wrong.** `['pas d','p',…]` from
+  1:0, `3gE`: Vim lands on 0:0. Fuzz `c-9797`.
+- **`<{count}e` on a blank last line.** `['rhx{x','seg[yw','ytt"q','   ']` at
+  `[4,7]`, groups `['3daW','"02<lt>2e']`: Vim shifts the last line to `''`, the
+  engine leaves it. Fuzz `c-2326`.
+- **A text object in visual mode forces `VIsual_mode = 'V'` in Vim**, and this
+  engine keeps charwise. `['a','b','','c']` at `[1,1]`, `vipd`: Vim gives
+  `['','c']` with a linewise `"a\nb\n"`; the engine differs in buffer AND
+  register type.
+- **`current_par`'s `goto extend` is unported**, so a second `ip` on a
+  multi-line selection is wrong. `['a','b','','c','d']`, `VipipD`: Vim gives
+  `['c','d']`.
+- **`beforeNextWord` discards `fwdWordWalk`'s `failed` flag**, so a counted
+  `iw`/`iW` whose `fwd_word` step fails near the buffer end under-delivers
+  instead of aborting (Vim's `fwd_word(...) == FAIL && count > 1`).
+  `['','\tfoo','  ','ab','']` at `[4,2]`, `4diW`: Vim aborts. **This is the
+  "`iw`/`aw` with a count across blank lines" item above, and it is NOT the
+  empty-line root cause.** It cannot reach `aw`/`aW`.
+- **`aw`'s take-leading-whitespace fixup eats column-0 indent**, which Vim's
+  `include_white` guard does not. `['a.b','\tfoo','cd','cd']` at `[2,2]`,
+  `daW`: Vim leaves `'\t'` and registers `foo`; the engine takes the tab too.
+- **An aborted counted `c`-object lands one column left of Vim.**
+  `['  ','ab']` at `[2,1]`, `4caw<kkk><Esc>`.
+
+None of these is on a route M6 ships; `docs/M6-PLAN.md` fact 2 names
+the divergences a stage must avoid.
 
 ## Engine architecture notes
 
@@ -449,6 +502,14 @@ artifact and excluded.
 
 ## Harness notes
 
+- **Never run two fuzz or triage processes in the same checkout at once**
+  (found at M6 Wave A). `runVim` writes `tools/goldens/.work/spec-<tag>.json`
+  and `out-<tag>.json` under fixed tags, so concurrent runs overwrite each
+  other's batches and report garbage. It looks exactly like a
+  non-reproducible baseline: two agents measured about 10 of 1785 ids in
+  common. Run sequentially, or in separate worktrees (each has its own
+  `.work/`), and seed 1 reproduces id for id.
+
 - `gen.vim` wraps **each group in its own `try`** — E353 raises a catchable
   exception out of `feedkeys`, and one `try` around the whole loop abandoned
   every remaining group.
@@ -590,7 +651,39 @@ M1–M4 each followed: the spine (`curriculum.md`, `story-bible.md`), stage 1 in
 the editor, stages 2–3 with Act I's curriculum row closed, and the first
 `startling` beat in Act I with the E2E test that proves Gentle Mode suppresses
 it. Every wave's per-item record is in `docs/CHECKLIST.md`. **M6 (Acts II–VI) is
-the next milestone and has no plan yet.**
+the next milestone; its plan is `docs/M6-PLAN.md` (2026-09-25). Waves A (the
+`vim-core` debts) and B (the game-layer debts) are done; Wave C (Act II) is
+next.**
+
+**What Wave B leaves for the content waves.** Each of these is invisible from
+the code until a stage trips on it:
+
+- **`command-used` matches the command's `keys` as typed, not its `shape`.**
+  Author patterns against the same notation as `solution`:
+  - `"a<C-r>` carries its register prefix, so `^<C-r>$` misses it.
+  - A `:s…/c` confirm session resolves as ONE command with the answers
+    appended (`:%s/a/b/gc<CR>yn`), so `/c<CR>$` never matches a real one.
+  - A count is the pattern's business: `^\d*<C-r>$`.
+- **A command that failed never satisfies it, and since Wave A a counted
+  overshoot fails.** `3<C-r>` with one change to redo redoes it, beeps, and
+  does not count. The undo boss is therefore won by a redo that succeeded.
+- **"Its own failure" is decided in `session.ts`, and core's failure keys are
+  not the typed keys** for an empty put (`""p`) or any visual command. The rule
+  (`CAN_FAIL_INSIDE`) compares keys only for replays and ex commands. A new
+  replay-shaped command belongs in that regex.
+- **Declare undo keys in `teachesKeys`.** `isExemptUndo` reads it, and a stage
+  that teaches `u`/`<C-r>` without declaring them can never be played clean by
+  its own route.
+- **Every new stage from Act II on must press a key an earlier stage teaches**,
+  and a count prefix no longer counts on its own. `<Esc>` still does, which is a
+  known weakness recorded in `tools/spaced-repetition.ts`.
+- **`hintFor` takes an `EditorState` now** and replays the rest of the route
+  through `step()`. Any state core grows later is covered automatically. Tier 2
+  (off the route) is still buffer-only, and measured safe on the four shipped
+  stages.
+- **`docs/M6-PLAN.md` was untracked while Waves A and B ran**, so no worktree
+  could read it. Every agent read it from the main checkout. Commit it with the
+  waves.
 
 **What Wave D shipped, and the one fact it found that no plan predicted.**
 `act1-word-power` carries `still-moving` — `"You have stopped noticing it move.
@@ -890,7 +983,8 @@ That revision doesn't make the remaining fuzz mismatches unimportant — just
 non-blocking. Worth doing early in whatever comes after M0:
 
 - **Triage the remaining fuzz candidates.** `pnpm test:fuzz` still exits
-  non-zero over a full 10k run — **1828 mismatches of 10000 at seed 1**,
+  non-zero over a full 10k run — **1828 mismatches of 10000 at seed 1**
+  (**1785** re-measured at `fbfedd3`, **1537** after M6 Wave A),
   measured 2026-08-18, so this is a campaign rather than a handful. Use
   `pnpm fuzz:triage`, which minimizes; two already-isolated bugs and the
   measured method are under "The 2026-08-18 triage pass" above. Run it, pick a handful of the shortest

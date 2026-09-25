@@ -112,6 +112,17 @@ describe('readDraft', () => {
     expect(readDraft(exportStage(draft))).toEqual(draft);
   });
 
+  it('round-trips a command-used condition byte-identically', () => {
+    // Same shape as the test above, but through the field this wave added —
+    // a plain `{kind, pattern}` object carries no positions, arrays or other
+    // structure `exportStage`/`readDraft` could disagree about, so this is
+    // really checking that neither one drops or renames the new field.
+    const draft: StageDraft = { ...blankStage(), win: [blankCondition('command-used')] };
+    const exported = exportStage(draft);
+    expect(readDraft(exported)).toEqual(draft);
+    expect(exported).toEqual(exportStage(readDraft(exported)));
+  });
+
   it('rejects a file whose buffer is not lines of text', () => {
     const rejects = (text: string): void => {
       expect(() => readDraft(text)).toThrow(/expected a JSON object whose "buffer" is an array of strings/);
@@ -348,6 +359,15 @@ describe('the blank factories parse', () => {
     // Not defaulted, and not defaultable: the schema requires the flag because a
     // forgotten one ships a startle to a player who asked for none.
     expect(draft.beats?.[0]?.startling).toBe(false);
+  });
+
+  it('offers command-used in the picker, with a pattern that already means something', () => {
+    expect(CONDITION_KINDS).toContain('command-used');
+    // Not `''` — the schema rejects an empty pattern outright, so the blank
+    // has to be a real one, and it needs no entity to be valid standalone.
+    const draft: StageDraft = { ...blankStage(), win: [blankCondition('command-used')] };
+    const parse = parseDraft(draft);
+    expect(parse.ok ? 'ok' : parse.issues).toBe('ok');
   });
 });
 

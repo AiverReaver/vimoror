@@ -4,9 +4,10 @@
  * One condition vocabulary, three consumers: `win` (ALL must hold), `lose`
  * (ANY fires), and a story beat's `on` (evaluated by `session.ts` with the
  * same `evalCondition`). Conditions read LIVE entity positions — threats move,
- * the stage's own array never does — and the transient `reached` set, because
- * `threat-reaches-cursor` is an event-shaped condition: it is true on the tick
- * a threat moves onto the cursor and on no other.
+ * the stage's own array never does — the transient `reached` set, because
+ * `threat-reaches-cursor` is an event-shaped condition true only on the tick a
+ * threat moves onto the cursor — and, since M6 Wave B, the tick's own resolved
+ * command and whether it failed, for `command-used`.
  *
  * **Lose is checked before win.** On the tick where both would fire — the
  * threat lands on you exactly as you land on the exit — the threat gets you.
@@ -16,8 +17,9 @@
  * can never lose-on-tie against its own solution.
  */
 
-import type { Pos } from '@vimorror/core';
+import type { Pos, ResolvedCommand } from '@vimorror/core';
 import { entityById, occupies } from './entities.ts';
+import { compileCommandPattern } from './schema.ts';
 import type { Condition, Entity, Stage } from './schema.ts';
 
 export type RuleContext = {
@@ -29,6 +31,18 @@ export type RuleContext = {
   readonly keystrokes: number;
   /** Threat ids that moved onto the cursor THIS tick (`ThreatTick.reached`). */
   readonly reached: ReadonlySet<string>;
+  /** The command that resolved THIS tick — what `command-used` matches `.pattern` against. */
+  readonly command: ResolvedCommand;
+  /**
+   * Whether `command` failed (core emitted an `InvalidCommand` for it —
+   * `session.ts`'s `#tick` sees this before it ever builds a `RuleContext`).
+   * A failed command still resolves and ticks, so without this flag
+   * `command-used '<C-r>$'` would be satisfiable by a `<C-r>` that redid
+   * nothing — defeating the one beat this condition exists for (the undo
+   * boss: "reached X, and reached it by redo" has to mean a redo that DID
+   * something). See `evalCondition`'s `command-used` case.
+   */
+  readonly commandFailed: boolean;
 };
 
 export type Outcome =
@@ -50,6 +64,23 @@ export function evalCondition(c: Condition, ctx: RuleContext): boolean {
       return ctx.keystrokes > c.max;
     case 'threat-reaches-cursor':
       return ctx.reached.size > 0;
+    case 'command-used':
+      // Unanchored, tested against KEYS not `shape` — see the schema comment
+      // on this union member for why. Compiled through `schema.ts`'s
+      // `compileCommandPattern` rather than a second `new RegExp(..., 'u')`
+      // here, so parse-time validity and eval-time behaviour share the one
+      // flag instead of two call sites that could silently drift apart (see
+      // that function's comment). `commandFailed` is checked here rather
+      // than folded into a stricter regex so every pattern gets the rule for
+      // free, and so an author never has to know it exists.
+      //
+      // ponytail: a command inside a replay (`@a`, `.`, `:normal`) is
+      // invisible — `@a` resolves as keys `@a` whatever its body did, the
+      // same ceiling `scoring.ts`'s `isUndoCommand` note names for undo
+      // inside a replay. Fix is core surfacing a replay's inner resolved
+      // commands (out of M6's bounds); needed only once a stage permitting
+      // `q`/`@`/`:normal` wants to gate on what the replay itself did.
+      return !ctx.commandFailed && compileCommandPattern(c.pattern).test(ctx.command.keys);
   }
 }
 

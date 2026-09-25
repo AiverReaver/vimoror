@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { initState, VimEngine } from '@vimorror/core';
 import { GameSession, hintFor, parseStage, solutionPath, type Stage } from './index.ts';
 
 const stagesDir = fileURLToPath(new URL('../../../content/stages', import.meta.url));
@@ -40,7 +41,13 @@ describe('solutionPath', () => {
 
 describe('hintFor', () => {
   it('hints the first command at spawn', () => {
-    expect(hintFor(nav(), { lines: nav().buffer, cursor: nav().cursor })).toEqual({
+    const stage = nav();
+    // A fresh, untouched engine's own state — the honest "what does spawn
+    // look like" rather than a bare {lines, cursor} literal, now that
+    // `hintFor` verifies a candidate by replaying from the player's FULL
+    // state (see `hints.ts`'s header).
+    const spawn = new VimEngine(stage.buffer, stage.cursor, stage.options).state;
+    expect(hintFor(stage, spawn)).toEqual({
       keys: 'G',
       index: 0,
       total: 2,
@@ -83,7 +90,8 @@ describe('hintFor', () => {
   it('gives nothing when the buffer itself is off the route', () => {
     // The honest answer to "I have edited this into something the solution
     // never produces" is `u`, not a keystroke from a path the player is not on.
-    expect(hintFor(grammar(), { lines: ['nothing like the stage'], cursor: { line: 0, col: 0 } })).toBeUndefined();
+    const off = initState(['nothing like the stage'], { line: 0, col: 0 }, grammar().options);
+    expect(hintFor(grammar(), off)).toBeUndefined();
   });
 
   it('gives nothing mid-insert — a half-typed session is no state the path holds', () => {
@@ -126,7 +134,7 @@ describe('the hint policy', () => {
     expect(session.hint()).toBeUndefined();
     expect(session.score.hintsShown).toBe(0);
     // `hintFor` is pure and exported, so a loss screen can still show the route.
-    expect(hintFor(stage, { lines: session.engine.lines, cursor: session.engine.cursor })?.keys).toBe('G');
+    expect(hintFor(stage, session.engine.state)?.keys).toBe('G');
   });
 
   it('verymagic answers without counting — the run was never clean anyway', () => {
@@ -134,5 +142,353 @@ describe('the hint policy', () => {
     expect(session.hint()?.keys).toBe('G');
     expect(session.score.hintsShown).toBe(0);
     expect(session.score.clean).toBe(false);
+  });
+});
+
+/**
+ * M6's fix: buffer and cursor alone are not enough state to match a hint on.
+ * Every fixture below is a command that changes NEITHER (undo returning to
+ * spawn, a macro's own start/stop, `:w`) or a command whose correctness
+ * depends on state the old matcher never read (a redo tree with an extra
+ * branch, a macro register holding the wrong body). None of these use
+ * shipped content — M5's lesson, restated in M6-PLAN.md, is that a test
+ * reading `content/stages/*.json` breaks when a stage moves.
+ */
+describe('hidden state — undo, recording and command-used routes', () => {
+  // A sentinel `win` that never holds is enough for `parseStage` — none of
+  // these fixtures is played to a win, so what it says never matters, only
+  // that it does not already hold at spawn.
+  const NEVER = [{ kind: 'buffer-equals', lines: ['definitely-not-the-buffer'] }];
+
+  const undoRoute = () =>
+    parseStage({
+      id: 'undo-route',
+      act: 1,
+      title: 'Undo Route',
+      buffer: ['hello'],
+      par: 3,
+      solution: 'xu<C-r>',
+      win: NEVER,
+    });
+
+  describe('x u <C-r> — undo returns to a state buffer/cursor cannot tell from spawn', () => {
+    it('hints x at spawn, not <C-r> — the plan\'s own done-line', () => {
+      const stage = undoRoute();
+      const spawn = new VimEngine(stage.buffer, stage.cursor, stage.options).state;
+      expect(hintFor(stage, spawn)?.keys).toBe('x');
+    });
+
+    it('hints u after x', () => {
+      // The state right after `x` and the state right after the WHOLE route
+      // (`<C-r>` redoes the very same edit) are buffer-and-cursor IDENTICAL —
+      // a second collision, distinct from fact 5's "after `u` looks like
+      // spawn" one. `hintFor`'s own contract says the fully-solved position
+      // wins when nothing says otherwise (`HintOptions.skipSolved`'s doc), so
+      // this goes through `session.hint()`, exactly as the runner does, which
+      // is what actually excludes it — a still-`playing` session cannot
+      // honestly BE at the solved state.
+      const stage = undoRoute();
+      const session = new GameSession(stage);
+      session.feed('x');
+      expect(session.outcome).toEqual({ status: 'playing' });
+      expect(session.hint()?.keys).toBe('u');
+    });
+
+    it('hints <C-r> after xu — back at the spawn-shaped state, but now really the redo point', () => {
+      const stage = undoRoute();
+      const session = new GameSession(stage);
+      session.feedKeys('xu');
+      // Buffer and cursor here are IDENTICAL to spawn's — this is the exact
+      // ambiguity fact 5 measures. Only a replay of what `<C-r>` actually
+      // redoes (vs. what `x` would do next) tells them apart.
+      expect(session.engine.lines).toEqual(stage.buffer);
+      expect(session.engine.cursor).toEqual(stage.cursor);
+      expect(hintFor(stage, session.engine.state)?.keys).toBe('<C-r>');
+    });
+
+    it('a player at the spawn buffer/cursor via a DIFFERENT redo branch is never told <C-r>', () => {
+      const stage = undoRoute();
+      // dd (delete the whole line) then u: buffer and cursor land back on
+      // spawn's, exactly like the solution's own `xu` — but this player's
+      // undo tree has no `x` edit to redo into.
+      const engine = new VimEngine(stage.buffer, stage.cursor, stage.options);
+      engine.feedKeys('ddu');
+      expect(engine.lines).toEqual(stage.buffer);
+      expect(engine.cursor).toEqual(stage.cursor);
+      const hint = hintFor(stage, engine.state);
+      expect(hint?.keys).not.toBe('<C-r>');
+      // The honest hint: replaying the WHOLE route from here (a fresh `x`
+      // branches off this player's tree same as it would off a clean one)
+      // still reproduces the solution, so the match falls back to spawn.
+      expect(hint?.keys).toBe('x');
+    });
+  });
+
+  const macroRoute = () =>
+    parseStage({
+      id: 'macro-route',
+      act: 1,
+      title: 'Macro Route',
+      buffer: ['hello'],
+      par: 6,
+      solution: 'qaxq@a',
+      win: NEVER,
+    });
+
+  describe('qa x q @a — recording changes neither buffer nor cursor', () => {
+    it('hints qa at spawn', () => {
+      const stage = macroRoute();
+      const spawn = new VimEngine(stage.buffer, stage.cursor, stage.options).state;
+      expect(hintFor(stage, spawn)?.keys).toBe('qa');
+    });
+
+    it('hints x mid-recording, right after qa', () => {
+      const stage = macroRoute();
+      const session = new GameSession(stage);
+      session.feedKeys('qa');
+      expect(session.engine.state.recording).toEqual({ register: 'a', keys: [] });
+      expect(hintFor(stage, session.engine.state)?.keys).toBe('x');
+    });
+
+    it('hints q after qax, to close the recording', () => {
+      const stage = macroRoute();
+      const session = new GameSession(stage);
+      session.feedKeys('qax');
+      expect(hintFor(stage, session.engine.state)?.keys).toBe('q');
+    });
+
+    it('hints @a after qaxq — the recorded `x` really ran, so buffer/cursor stay where `x` left them', () => {
+      const stage = macroRoute();
+      const session = new GameSession(stage);
+      session.feedKeys('qaxq');
+      // `q` (stop recording) is the same kind of no-op on buffer/cursor as
+      // `qa` (start) was — the state right before `q` and right after it are
+      // identical, which is the SAME class of bug this track fixes, just one
+      // command later in the same route.
+      expect(session.engine.lines).toEqual(['ello']);
+      expect(session.engine.cursor).toEqual({ line: 0, col: 0 });
+      expect(hintFor(stage, session.engine.state)?.keys).toBe('@a');
+    });
+
+    it('a player who recorded a DIFFERENT body into "a" is never told @a from the post-recording state', () => {
+      const stage = macroRoute();
+      const session = new GameSession(stage);
+      session.feedKeys('qayq'); // records "y" (no motion) rather than "x"
+      expect(session.engine.lines).toEqual(stage.buffer); // y alone never edits
+      expect(session.engine.cursor).toEqual(stage.cursor);
+      expect(hintFor(stage, session.engine.state)?.keys).not.toBe('@a');
+    });
+  });
+
+  it('yy j p — yank changes neither buffer nor cursor, so spawn must hint yy, not j', () => {
+    const stage = parseStage({
+      id: 'yank-route',
+      act: 1,
+      title: 'Yank Route',
+      buffer: ['one', 'two'],
+      par: 4,
+      solution: 'yyjp',
+      win: NEVER,
+    });
+    const spawn = new VimEngine(stage.buffer, stage.cursor, stage.options).state;
+    expect(hintFor(stage, spawn)?.keys).toBe('yy');
+  });
+
+  it('a repeated search that wraps onto itself is not confused with one that never ran — replays() must compare pass/fail, not just position', () => {
+    // `/foo<CR>n` against a buffer with exactly ONE match for "foo": `/foo<CR>`
+    // lands on it, and `n` (repeat, same direction) WRAPS back onto that same
+    // match — a genuine search that SUCCEEDS but is a cursor/lines no-op. A
+    // player who never searched and instead walked to the identical spot
+    // (`llll`) shares that exact cursor and buffer, but their own `n` has no
+    // previous pattern to repeat (`state.ts`'s `n`/`N` case: `searchPattern
+    // === ''` returns `null`, an `InvalidCommand`) — a FAILING no-op that is
+    // lines/cursor-identical to the solution's succeeding one. Only the
+    // `failed !== s.failed` line in `replays()` tells them apart; without it
+    // this player — who has never pressed `/` — gets told to press `n`.
+    const stage = parseStage({
+      id: 'search-route',
+      act: 1,
+      title: 'Search Route',
+      buffer: ['xxx foo xxx'],
+      par: 6,
+      solution: '/foo<CR>n',
+      win: NEVER,
+    });
+    const engine = new VimEngine(stage.buffer, stage.cursor, stage.options);
+    engine.feedKeys('llll'); // col 0 -> col 4: the same cell /foo<CR> would land on
+    expect(engine.cursor).toEqual({ line: 0, col: 4 });
+    expect(engine.lines).toEqual(stage.buffer);
+    // skipSolved: true forces the scan past the (trivially-matching) end
+    // state down to the `n` candidate, exactly as `GameSession.hint()` always
+    // does — see `HintOptions.skipSolved`'s own doc.
+    const hint = hintFor(stage, engine.state, { skipSolved: true });
+    expect(hint?.keys).not.toBe('n');
+    expect(hint).toEqual({ keys: '/foo<CR>', index: 0, total: 2, onPath: false });
+  });
+
+  it('a bare q mid-command (awaiting a register letter) is never told to press the delete that comes after it', () => {
+    // The track's own prompt names this exact shape: "a lone `q` from a state
+    // that is not recording starts waiting for a register and changes neither
+    // buffer nor cursor". A route ending in a BARE closing `q` (nothing after
+    // it) is what isolates this: replaying that closing `q` from a state that
+    // is NOT recording doesn't close anything, it re-opens a second
+    // await-register wait — and since it is the LAST step in the candidate's
+    // remaining route, there is no later step left to also diverge on lines
+    // or cursor and catch the bug some other way; only an explicit at-rest
+    // check does.
+    const stage = parseStage({
+      id: 'macro-close-route',
+      act: 1,
+      title: 'Macro Close Route',
+      buffer: ['hello'],
+      par: 4,
+      solution: 'qaxq',
+      win: NEVER,
+    });
+    const session = new GameSession(stage);
+    session.feed('q'); // half-typed: awaiting a register letter, not spawn's `qa`
+    expect(session.engine.state.pending.awaiting).toBe('macro-register');
+    expect(session.engine.lines).toEqual(stage.buffer);
+    expect(session.engine.cursor).toEqual(stage.cursor);
+    // Without the at-rest check, this live state (buffer/cursor identical to
+    // spawn AND to the state right after `qa`) wrongly matches "right after
+    // `qa`", and replaying the route's closing `q` from there lands on the
+    // exact same buffer/cursor the recording's `x`+`q` recorded — for the
+    // WRONG reason (a second open await, not a closed recording) — so it
+    // hints `x`, telling a player who hasn't even finished `q` to press `x`
+    // (which would be consumed as a register name, not a delete).
+    const hint = hintFor(stage, session.engine.state, { skipSolved: true });
+    expect(hint?.keys).not.toBe('x');
+    // Honest answer: discarding the half-typed `q` (`settled()`) puts the
+    // player back at spawn, and the route's first command is the very `qa`
+    // they were in the middle of.
+    expect(hint?.keys).toBe('qa');
+  });
+
+  it('a stray earlier mark does not fool the per-step cursor check inside replays()', () => {
+    // `replays()`'s `!samePos(state.cursor, s.cursor)` line has no coverage
+    // anywhere else in this suite (every other fixture's cursor mismatch is
+    // also a lines mismatch or a failed-flag mismatch). Isolate it: a route
+    // whose buffer NEVER changes (only marks and the cursor move), so the
+    // only thing that can catch a stale mark is cursor equality after the
+    // step that reads it.
+    const stage = parseStage({
+      id: 'mark-route',
+      act: 1,
+      title: 'Mark Route',
+      buffer: ['aaaa'],
+      par: 7,
+      solution: 'llma0`a',
+      win: NEVER,
+    });
+    const engine = new VimEngine(stage.buffer, stage.cursor, stage.options);
+    // Set mark `a` stale at col3 (`$ma`), then walk to col2 the OTHER way
+    // (`0ll`) — cursor and lines land exactly where the solution's own `ll`
+    // does, but the mark itself was never re-set here.
+    engine.feedKeys('$ma0ll');
+    expect(engine.cursor).toEqual({ line: 0, col: 2 });
+    const hint = hintFor(stage, engine.state, { skipSolved: true });
+    // The honest hint is `ma` (re-set the mark before jumping to it) — not
+    // `0`, which only replays correctly if `` `a `` still lands on col2, and
+    // it won't: this player's mark is stale at col3.
+    expect(hint?.keys).not.toBe('0');
+    expect(hint?.keys).toBe('ma');
+  });
+
+  it('hintFor itself (opts omitted) reports nothing at a genuinely-solved position, even one an earlier step also matches', () => {
+    // `HintOptions.skipSolved`'s doc promises a caller with the default
+    // (`false`) — a loss/post-mortem screen genuinely at the end — still gets
+    // "solved", not an earlier revisited step. `GameSession.hint()` always
+    // passes `skipSolved: true`, so nothing else in this suite exercises the
+    // direct-`hintFor`-with-default-false side of that contract.
+    const stage = parseStage({
+      id: 'save-route',
+      act: 1,
+      title: 'Save Route',
+      buffer: ['ab'],
+      par: 4,
+      solution: 'x:w<CR>',
+      win: [
+        { kind: 'buffer-equals', lines: ['b'] },
+        { kind: 'keystrokes-over', max: 3 },
+      ],
+    });
+    const session = new GameSession(stage);
+    session.feedKeys('x:w<CR>');
+    expect(session.outcome).toEqual({ status: 'won' });
+    expect(hintFor(stage, session.engine.state)).toBeUndefined();
+  });
+
+  it('a route ending in :w<CR> — a still-playing session at the pre-:w state gets :w<CR>, not nothing', () => {
+    // Without `command-used` (a parallel track), the win condition that keeps
+    // the session `playing` right up to `:w` is a keystroke floor: `x` alone
+    // is 1 keystroke, the full route is 4, so `keystrokes-over: 3` is false
+    // until `:w<CR>` itself resolves. `:w` changes neither buffer nor cursor,
+    // so the pre-`:w` and post-`:w` states are IDENTICAL — the exact shape of
+    // the bug `HintOptions.skipSolved` exists for.
+    const stage = parseStage({
+      id: 'save-route',
+      act: 1,
+      title: 'Save Route',
+      buffer: ['ab'],
+      par: 4,
+      solution: 'x:w<CR>',
+      win: [
+        { kind: 'buffer-equals', lines: ['b'] },
+        { kind: 'keystrokes-over', max: 3 },
+      ],
+    });
+    const session = new GameSession(stage);
+    session.feed('x');
+    expect(session.outcome).toEqual({ status: 'playing' });
+    expect(session.engine.lines).toEqual(['b']);
+    expect(session.hint()).toEqual({ keys: ':w<CR>', index: 1, total: 2, onPath: true });
+    session.feedKeys(':w<CR>');
+    expect(session.outcome).toEqual({ status: 'won' });
+  });
+
+  it('mid-command: a half-typed d at spawn still hints the route\'s first command', () => {
+    // Measured against BASE: `hintFor` already returned `di(` here because
+    // `d` never touches the buffer or cursor before it resolves. The new
+    // replay-based matcher has to be at least as good — verified by actually
+    // discarding the half-typed `d` and replaying from there (`settled()`).
+    const stage = parseStage({
+      id: 'grammar-shaped',
+      act: 1,
+      title: 'Grammar Shaped',
+      buffer: ['delete the () doubt', 'and rise.'],
+      par: 5,
+      solution: 'di(G',
+      win: NEVER,
+    });
+    const session = new GameSession(stage);
+    session.feed('d');
+    expect(session.engine.pending.operator).toBe('d');
+    // Not just `.keys`: `onPath` too. Feeding `di(` from a state that ALREADY
+    // has `d` pending does not accumulate into `di(` — a second `d` triggers
+    // the `dd` shortcut instead, opening insert and typing `(` as literal
+    // text (measured) — so without discarding the half-typed `d` first, tier
+    // 1's replay genuinely fails here and only tier 2's buffer-only fallback
+    // happens to still land on the right KEYS, with `onPath: false`.
+    expect(hintFor(stage, session.engine.state)).toEqual({ keys: 'di(', index: 0, total: 2, onPath: true });
+  });
+
+  it('hint() never mutates the live engine — mid-recording included', () => {
+    const stage = macroRoute();
+    const session = new GameSession(stage);
+    session.feedKeys('qa'); // resolved and at rest, but with an open recording
+    const before = JSON.stringify(session.engine.snapshot());
+    const hint = session.hint();
+    expect(hint?.keys).toBe('x');
+    expect(JSON.stringify(session.engine.snapshot())).toBe(before);
+  });
+
+  it('the on-request charging rule is unchanged by the replay rewrite', () => {
+    const stage = macroRoute();
+    const session = new GameSession(stage, { difficulty: 'magic' });
+    session.feedKeys('qa');
+    session.hint();
+    session.hint();
+    expect(session.score.hintsShown).toBe(2);
   });
 });

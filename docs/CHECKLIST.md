@@ -1870,7 +1870,9 @@ done-line puts out of bounds, or belongs to a milestone that has not started:
       moves the cursor to where the walk stopped, exactly as the COUNTED overshoot
       4g fixed does. Two more isolated and not fixed — `aw`/`aW` aborting where
       Vim SUCCEEDS once the walk crosses onto an empty line (an empty line counts
-      as a word), and a counted `ip` that clamps instead of aborting. The trap
+      as a word), and a counted `ip` that clamps instead of aborting — **both
+      fixed at M6 Wave A (2026-09-25), which took seed 1 from 1785 to 1537**
+      and found nine more pre-existing divergences (see that block). The trap
       worth carrying: **the register, not the cursor, is what separates abort from
       success here**, so a cursor-only probe reads two different behaviours as the
       same. `docs/HANDOFF.md`'s "The 2026-08-18 triage pass" has the measurements; `H`/`M`/`L`,
@@ -4000,6 +4002,17 @@ for refusing a Zod mirror of `EngineSnapshot`.
 
 ## M6 — Acts II–VI
 
+**`docs/M6-PLAN.md` is the decomposed build plan** (written 2026-09-25; **Waves A
+and B done 2026-09-25**, C–G not started) — ten facts verified against source,
+seven waves A–G, and a done-line.
+Three facts change the milestone's shape: the curriculum table has **fourteen**
+rows, so M6 authors **ten** stages, not nine; four of the six remaining beats
+need **one new condition kind** (a condition can see neither the command just
+resolved nor a save); and hints and the clean-run flag are wrong on exactly the
+undo and macro stages Acts II–III teach. So M6 opens with two code waves (engine
+debts, game-layer debts) before any content. The horror layer (director caller)
+is out of scope and proposed as M7.
+
 - [ ] Remaining stages authored
 - [ ] Placement skill-check to skip ahead (fixes the "painful re-unlocking"
       complaint returning vim-adventures players had)
@@ -4007,6 +4020,284 @@ for refusing a Zod mirror of `EngineSnapshot`.
       teach puzzle-solving rather than muscle memory")
 - [ ] Every later stage silently requires earlier motions — spaced repetition
       and interleaving beat blocked drilling for retention
+
+### Wave A — the engine debts Acts II and VI rest on — **done** (2026-09-25)
+
+Four `vim-core` fixes, each ported from Vim 9.1.1752's own C source (the exact
+build `/usr/bin/vim` reports, fetched from GitHub rather than recalled) and
+pinned by goldens real Vim generated: counted `u`/`<C-r>`, `aw`/`aW` across an
+empty line, counted `ip`/`ap`, and `ZZ`/`ZQ`. Built as four parallel agents in
+isolated worktrees, each followed by an adversarial verifier that re-ran the
+gate, re-did the mutation check itself, fired 25+ fresh probes at real Vim, and
+set-diffed the fuzz run. One repair round (below). Nothing in `packages/game`,
+`apps/` or `content/` changed.
+
+- [x] **Counted `u` / `<C-r>`** — `undoRedoCount` in `state.ts` is Vim's
+      `u_doit`: it loops the existing single-hop `undo()`/`redo()`, so **the LAST
+      hop's `changeStart` decides the cursor** (`x j x j x` then `2u` lands on
+      line 2). An overshoot keeps what it did and then beeps. `5u` with two
+      changes undoes both and emits `InvalidCommand`, the same event any beep
+      emits, so a replaying macro still halts on it (measured for a total and a
+      partial overshoot). Only a count that achieves nothing leaves the state
+      alone, which is `u_doit`'s own `count == startcount - 1` test. A register
+      prefix is ignored (`nv_kundo` passes only `count1`), and `.` survives
+      because `u`/`<C-r>` were already in `NEVER_RECORDED` by final key. The
+      event's `keys` is now what was typed (`"a3u`), not a literal `u`.
+      `canUndo`/`canRedo` in `undo.ts` became dead and are deleted.
+      `u_undo`'s `b_u_synced` rule turned out to matter only to how goldens
+      are *authored* (README detail 7), not to the engine.
+- [x] **`aw`/`aW` across an empty line** — `endWord` gains `end_word`'s `empty`
+      argument, which `current_word` passes as TRUE at both its call sites. It
+      stops the whitespace skip ON an empty line via `goto finished`, which
+      **skips the trailing `dec_cursor()`**. `e`/`E` are untouched, because
+      `nv_wordcmd` passes `empty = FALSE`. A second, latent bug fell out: the
+      counted loop's `abortCursor` used the failing call's start (`next`), which
+      only equals the true landing when a walk fails on its first step. That is
+      true for the old `9diw` golden, which is why it hid. It now uses
+      `lastBufferPos`, the only place an `endWord` failure can stop.
+- [x] **Counted `ip` / `ap`** — `paragraphObject` is now `current_par`'s main
+      path, count and all, including the `--i` for `ip` on a blank run, the
+      `do_white` alternation, `ap`'s early break from a blank run, and its
+      borrow-leading-blanks fixup. An unsatisfiable count FAILS with no cursor
+      move, because `current_par` returns before touching `w_cursor`, so there
+      is no `abortCursor`. `startPS` (nroff macros, form feed) is deliberately
+      dropped. Counted `v2ip`/`V3ap` from a one-line selection take the same
+      path and needed no visual-mode code.
+- [x] **`ZZ` / `ZQ`** — a new `awaiting: 'Z'`. `ZZ` emits `BufferSaved` then
+      `QuitRequested` (both `force: false`); `ZQ` emits `QuitRequested
+      {force: true}`. Vim runs `:x` and `:q!`; this engine has neither `:x` nor
+      a modified flag, hence both events unconditionally, as the plan specified.
+      `nv_Zet`'s `default: clearopbeep` makes any other second key an invalid
+      two-key command, **including `<Esc>`** (its switch has no Esc case). The
+      `NV_NCH_NOP` flag means `dZ` beeps at once without reading a second key.
+      In visual mode `checkclearopq` beeps whatever the second key is, even `Z`
+      or `Q`, and the selection survives. Count and register are ignored.
+      `CommandResolved` shapes are `ZZ`, `ZQ` and `{count}ZZ`, which is what
+      Wave B's `command-used` will match.
+- [x] **41 goldens, 15 unit tests, all mutation-checked.** wave1 +12 (counted
+      undo) and +3 (safe `Z` shapes), wave3-textobj +12 (`aw`) and +12 (`ip`),
+      wave3-visual +2. `ZZ`/`ZQ` themselves are ungoldenable (README detail
+      13), so 15 event-level tests sit in `semantics.test.ts` next to `:w`/`:q`.
+      **No committed case contains the substring `ZZ` or `ZQ`.** Reverting the
+      source fails 11/12 undo, 6/12 `aw`, 11/12 `ip`, 2/5 `Z` goldens and 13/15
+      unit tests. Every survivor is explained:
+      - Coverage cases that were already right at base: the zero-history undo
+        boundary, uncounted `dap` at the buffer end, and the `iw`/empty-line
+        controls.
+      - `Z<Esc>`: a beep and a quiet cancel leave identical state, so only its
+        unit-test twin, which reads the event, can tell them apart.
+      - Cases a *narrower* mutation catches:
+        - dropping only the `NV_NCH_NOP` guard breaks the `dZ` golden and unit
+          test;
+        - a visual `Z` that calls `leaveVisual` breaks the charwise-visual
+          golden;
+        - making `doZZ` clobber `dot` breaks the dot test;
+        - reverting only the loop's `abortCursor` line breaks
+          `2yaW-counted-overshoot-past-empty-line-aborts`.
+
+      **The lesson worth keeping: a full revert cannot discriminate a test when
+      the reverted code falls into a pre-existing path with identical output**
+      (the generic operator-pending `no-such-motion` catch-all;
+      `recordChange`'s `before.lines === after.lines` shortcut). Mutate the new
+      code narrowly instead of concluding the test is vacuous.
+- [x] **The one repair round was about evidence, not code.** The `ZZ`
+      implementer claimed "all 15 unit tests fail under a full revert"; the
+      verifier measured 13. The repair found the two narrower mutations above
+      and changed no file.
+- [x] **Fuzz at seed 1, 10k: 1785 → 1537.** The baseline was re-measured at
+      `fbfedd3` before any change: 1785, not HANDOFF's 1828 from 2026-08-18,
+      which had drifted since. 252 ids now pass: undo 15, `aw` 23, `ip` 215,
+      with one overlap. The Z fix is fuzz-neutral by construction, since the
+      alphabet never emits `Z`. **4 ids newly fail, and every one was
+      prefix-minimized to a PRE-EXISTING bug that a correct fix unmasked.** The
+      base engine only passed them because two wrongs cancelled:
+      - `c-1720`: the old uncounted `9g~ip` minted a spurious undo node, and
+        the correct failure removes it, so `3g-` overshoots and hits bug 1 below.
+      - `c-2935`: `2_` on the last line (bug 2), then `2g-` (bug 1).
+      - `c-9797`: `3gE` past the buffer start (bug 3).
+      - `c-2326`: `"02<2e` on a blank last line (bug 4).
+- [x] **Found and not fixed**, all failing identically at `fbfedd3`, with
+      minimized cases in `docs/HANDOFF.md`'s triage section:
+      1. `{count}g-`/`g+` past the oldest or newest change is a no-op here,
+         where Vim's `undo_time` clamps to the nearest node.
+      2. `{count}_` from the last line clamps where Vim fails, the same shape
+         4g fixed for `+`.
+      3. `{count}gE` that runs past the buffer start lands wrong.
+      4. `<{count}e` on a blank last line: Vim shifts, this engine does not.
+      5. Any text object in visual mode forces `VIsual_mode = 'V'` in Vim, so
+         charwise `vipd` diverges on buffer and register type.
+      6. `current_par`'s `goto extend` (`Vipip`) is unported.
+      7. `beforeNextWord` discards `fwdWordWalk`'s failure, so a counted
+         `iw`/`iW` near the buffer end under-delivers instead of aborting.
+         **This is HANDOFF's untriaged "count across blank lines" item. It is
+         NOT the empty-line root cause and cannot reach `aw`/`aW`.**
+      8. `aw`'s leading-whitespace fixup lacks Vim's guard against eating
+         column-0 indent (`daW` on `\tfoo`).
+      9. A one-column abort cursor after `4caw` on a blank-then-word buffer.
+
+      None is on an M6 route today.
+- [x] **Two harness facts, measured.**
+      - **Concurrent runs in ONE checkout corrupt each other.** Every triage or
+        fuzz process writes `tools/goldens/.work/spec-<tag>.json` under the
+        same tags, so two at once clobber each other's batches. Two agents
+        reported "the baseline does not reproduce" (≈10 of 1785 ids in common)
+        for exactly this reason. Run sequentially, it reproduces 1785/1785.
+      - **An isolated worktree can be cut from a stale ref.** One of the four
+        was based on `64c3b02`, not `fbfedd3`. Its delta was disjoint from
+        `vim-core`, so it cherry-picked cleanly, but check `git merge-base`
+        before integrating.
+- [x] **The plan's done-line said "no file outside `packages/vim-core/` and
+      `docs/`" — that was wrong**, because goldens live in `tools/goldens/cases/`
+      and `tools/goldens/goldens/`. Corrected in `M6-PLAN.md`. Files changed:
+      `state.ts`, `textobjects.ts`, `undo.ts`, `semantics.test.ts`, three case
+      files and their three golden files, and docs.
+- [x] **Gate.**
+      - `pnpm typecheck` clean.
+      - `pnpm test` **1729 → 1785** (34 files; +41 goldens, +15 unit tests).
+      - `pnpm validate:stages` 4/4. `act2-grammar-awakens`'s `di(G` is
+        untouched.
+      - `pnpm goldens:verify` **1159 → 1200**, and all 1159 existing entries
+        are byte-identical. This was checked entry by entry, because git's
+        default diff renders the textobj JSON as 1230 "deletions" that the
+        patience algorithm shows are pure insertions.
+      - `pnpm test:e2e` 8/8.
+
+### Wave B — the game-layer debts — **done** (2026-09-25)
+
+The new condition kind end to end, hints that survive hidden state, the
+clean-run exemption, the spaced-repetition check and the `gating.ts` count.
+Built as three parallel agents in isolated worktrees off `fbfedd3`, each
+followed by an adversarial verifier (20+ fresh probes, its own mutation check)
+and up to two repair rounds. Then one agent integrated the three onto
+`m6b/integrated` with cross-track tests, a final verifier swept the done-line,
+and the result was gated **on top of Wave A**. Nothing in `vim-core`, `content/`
+or the E2E specs changed. Files: `packages/game/src/{schema,rules,session,hints,
+scoring,gating}.ts` and five of their tests, `apps/web/src/runner.tsx`,
+`apps/editor/src/{draft.ts,conditions-panel.tsx,draft.test.ts}`,
+`tools/validate-stages.ts`, and the new `tools/spaced-repetition{,.test}.ts`.
+
+- [x] **`command-used { pattern }`** — true on the tick whose own resolved
+      command matches. Four decisions, each measured:
+      - **It matches `keys`, not `shape`** — a correction of the plan.
+        `shapeOf` rewrites digits inside ex and search text, so
+        `:s/1/2/g<CR>` shapes to `:s/{count}/{count}/g<CR>` and an author's
+        literal pattern would silently never fire. Authors also only ever see
+        keys: the `solution` field and the recorder both speak them.
+      - **A regular expression with the `u` flag**, compiled in exactly one
+        place (`schema.ts`'s `compileCommandPattern`, which `rules.ts`
+        imports). An invalid source is a schema issue at `win.N.pattern`, and
+        the empty pattern is refused because it would match everything.
+        Unanchored: authors write `^`/`$`.
+      - **A command that failed does not count**, or `x<C-r>` (a redo with
+        nothing to redo) would win the undo boss by retyping. Deciding which
+        failure is a command's *own* took three rounds, and each round was a
+        real bug:
+        1. One flag per `feed` made a macro whose body clips a motion fail `@a`
+           itself. A verifier found that on the resumed run.
+        2. Matching the `InvalidCommand`'s `keys` to the resolved command's
+           fixed replays, but **core's failure keys are not always the typed
+           keys**. An empty put reports `""p` for a typed `p` or `2p`, and a
+           visual command's failure names its tail (`""p`, `:s/…/<CR>`) while
+           it resolves as the whole selection (`vjp`). This was found at
+           integration by probing 40 failing commands.
+        3. The final rule compares keys only where an inner failure can occur
+           (a replay or an ex command, `CAN_FAIL_INSIDE` in `session.ts`).
+           Anything else owns every failure in its `feed`.
+      - **Wave A interplay:** an overshooting counted redo (`xu3<C-r>`) redoes
+        and then beeps, so it counts as failed and does not win. That is the
+        conservative reading, and it is pinned. The player is not stuck: the
+        hint from there is `u`.
+      - Ceiling: a replay's body is invisible (`@a` is `@a` whatever it ran),
+        the same as `scoring.ts`'s undo note.
+      - A test pins the keys the kind depends on: `qa`, `q`, `@a`, `2@a`,
+        `@@`, `:w<CR>` (whose `BufferSaved` arrives before its `Tick`), `u`,
+        `3u`, `<C-r>`, `3<C-r>`, and `:%s/…/gc<CR>yn` as ONE command.
+- [x] **The editor authors it** — `CONDITION_KINDS`, a blank of `<C-r>$` that
+      is valid on arrival, and a pattern `TextField`. Verified in the running
+      editor:
+      - the kind switch replaces the condition;
+      - `(<C-r>` reports `win.1.pattern: not a valid regular expression source
+        (compiled with the u flag)` and disables playtest;
+      - `^\d*<C-r>$` is valid again, and the export pane writes it.
+
+      The round trip is also pinned byte for byte in `draft.test.ts`. The
+      runner's new `lossLine` reads *That exact sequence was the whole trap.
+      The room was listening for what you typed, not for you.*
+- [x] **Hints replay the rest of the route from the player's full state.** Fact
+      5's root cause is wider than undo and recording. Last-match skips EVERY
+      command that changes neither buffer nor cursor, and M6 ships several of
+      them: `yy` (stage 7), `ma` (11), `qa`/`q` (11), a `u`/`<C-r>` round trip
+      (4 and the undo boss), and a final `:w<CR>` (13), which read as "solved"
+      to a player who had not saved.
+      - A candidate is accepted only if the remaining steps, fed through the
+        pure `step()` from `engine.state`, land on the same lines and cursor,
+        fail exactly where the solution failed, and come to rest.
+      - That covers the undo tree, an open recording, registers, marks, dot,
+        search and macros without naming any of them. `snapshot()`/`restore()`
+        were unusable here because they drop an open recording.
+      - The API is `hintFor(stage, EditorState, { skipSolved })`. The session
+        passes `skipSolved`, because a playing session is never at the solved
+        end.
+      - Mid-command, `settled()` drops the half-typed command first, so a
+        pending `d` still hints `di(`.
+      - Worst case measured at ~9.4µs a call on the 18-key route.
+      - Recorded, not fixed:
+        - tier 2 (off route) is still buffer-only;
+        - a half-extended visual selection falls to tier 2;
+        - a failed no-op step at the start of a route is skipped by last-match,
+          which is harmless.
+- [x] **A clean run is reachable on the stage that teaches undo.**
+      `isExemptUndo` works on the undo's base shape, with the count and register
+      prefix stripped. If every token of it is in the stage's expanded
+      `teachesKeys`, the undo is not counted in `undos` at all, so there is no
+      new snapshot field.
+      - Its honest cost: a genuine recovery `u` is exempt too on such a stage.
+      - `ponytail:` ceiling: `teachesKeys: ['gg', '-']` exempts `g-`.
+      - For Wave C: **stage 4 must declare `u` and `<C-r>` in `teachesKeys`**
+        or its own route can never be clean.
+- [x] **Spaced repetition is a `validate:stages` check.**
+      `tools/spaced-repetition.ts` is pure and unit-tested, and runs as check 4
+      in `content/campaign.json` order. From Act II on, a solution must press a
+      key some EARLIER stage teaches; its own and later stages do not count.
+      - The wiring was proven by adding a bad stage temporarily.
+      - **Count digits fold to one `{count}` token first.** Four Directions
+        teaches `1`–`9`, so `9x` would pass on the count alone. A verifier
+        found this.
+      - The fold is on the TOKEN array, because `tokenize` splits a literal
+        `{count}` into seven characters, one of which (`o`) is a taught key.
+      - Known weakness: `<Esc>` (taught by stage 1) satisfies the check for
+        any insert route. Excluding it is a pedagogy call for the plan.
+- [x] **`gating.ts:11`** — 16 → 17, as M5 asked of "whoever next edits that
+      file".
+- [x] **Cross-track tests** — each one mutation-checked:
+      - **The undo boss, whole:** wins at all three presets; retyping does not
+        win; the hint at spawn is `x` and after the undo it is `<C-r>`; the
+        route is clean on `magic` and `nomagic`.
+      - **Act VI's shape:** the hint before `:w` is `:w<CR>`; the route wins;
+        `BufferSaved` still arrives.
+      - **The macro beat:** it fires on `@a` and not on `qa`/`q`, and the
+        hints are right at every prefix.
+- [x] **Process notes worth keeping:**
+      - **The session limit killed two agents mid-run** (a hints repair and the
+        integrator). The repair had already committed. On resume the run
+        re-executed from its first cache miss, so every track got a fresh live
+        verifier, and that is the run that found round 1's replay bug.
+      - **A worktree was cut from `64c3b02` again**, as in Wave A. The verifier
+        caught it through `git merge-base`, the repair rebased it, and the
+        integrator was told to pass the sha explicitly.
+      - **Six new tests pass at base by design.** Four pin the command keys
+        and two pin hint behaviour the base already got right, a half-typed
+        `d` and `@a` after `qaxq`. They guard what the features depend on, not
+        the features themselves, so a full revert cannot fail them. Two reports
+        labelled them "fails without fix" anyway, and verifiers corrected both.
+- [x] **Gate, with Waves A and B together:**
+      - `pnpm typecheck` clean.
+      - `pnpm test` **1785 → 1855** (35 files). The +70: session +27, hints
+        +18, spaced-repetition +9 (new file), scoring +6, schema +4, rules +4,
+        draft +2.
+      - `pnpm validate:stages` 4/4, now including check 4.
+      - `pnpm goldens:verify` 1200, zero bytes changed.
+      - `pnpm test:e2e` 8/8.
 
 ---
 

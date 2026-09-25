@@ -274,7 +274,7 @@ export type ConditionKind = DraftCondition['kind'];
  * Hand-listed because `conditionSchema` is a `discriminatedUnion` and exports no
  * runtime list of its members, and M3 may not add one (its done-list holds
  * `schema.ts` to the single `StageInput` line Wave A added). The guard below is
- * what makes the copy safe: add a fifth condition kind to the union and this
+ * what makes the copy safe: add a sixth condition kind to the union and this
  * file stops compiling until the picker offers it, which is the same trick
  * `FIELD_ORDER` uses above and the same drift `schema.ts`'s own
  * `satisfies Record<keyof EditorOptions, ...>` prevents.
@@ -284,6 +284,7 @@ export const CONDITION_KINDS = [
   'buffer-equals',
   'keystrokes-over',
   'threat-reaches-cursor',
+  'command-used',
 ] as const;
 
 const _everyConditionKindIsOffered: Exclude<ConditionKind, (typeof CONDITION_KINDS)[number]> extends never
@@ -456,6 +457,13 @@ export function blankCondition(kind: ConditionKind, entity = ''): DraftCondition
       return { kind, max: 1 };
     case 'threat-reaches-cursor':
       return { kind };
+    case 'command-used':
+      // `<C-r>$` rather than `''`: the schema rejects an empty pattern
+      // outright (it would match every resolved command), so the blank has
+      // to be a REAL pattern, and this is the one `M6-PLAN.md` names as the
+      // condition's own motivating case — a redo, with or without a count
+      // prefix admitted by leaving the left side unanchored.
+      return { kind, pattern: '<C-r>$' };
   }
 }
 

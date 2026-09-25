@@ -44,8 +44,26 @@
  *   // `@a`, whatever its body did. The real fix is core surfacing a replay's
  *   // inner resolved commands (out of M2's bounds), not a parser here. Do it
  *   // when a stage that permits `q`/`@` or `:normal` can game its par that way.
+ *
+ * - **A fourth rule, M6 Wave B: an undo the stage itself teaches is not a
+ *   recovery.** `clean` used to be unreachable on the stage that TEACHES `u`
+ *   or `<C-r>` — playing the lesson always cost the flag. `isExemptUndo` strips
+ *   the same count/register prefix `isUndoCommand` does and checks whether
+ *   every key token of what is left (`u` → `u`; `<C-r>` → `<C-r>`; `g-` → `g`,
+ *   `-`) is in the stage's `teachesKeys`, expanded. An exempt undo is not
+ *   counted in `undos` at ALL, rather than counted-and-excluded-from-`clean`:
+ *   the header above already defines undo as a recovery, and an undo the
+ *   stage teaches is the lesson, not a recovery — a second tally would also be
+ *   a new `SessionSnapshot` field for M4's save to carry, for a distinction
+ *   `score.undos` and the runner's "assisted (N undo, …)" line have no reason
+ *   to make. **The honest cost**: this makes a GENUINE recovery `u` exempt too
+ *   on such a stage, since the two resolve to the identical shape and nothing
+ *   left after the tick can tell them apart. `GameSession` computes the taught
+ *   set once per session (`stage.teachesKeys` never changes mid-play) and
+ *   passes it to `isExemptUndo` on every tick, rather than rebuilding it.
  */
 
+import { tokenize, type KeyToken } from '@vimorror/core';
 import { DIFFICULTIES, type Difficulty } from './difficulty.ts';
 
 /** What a session tallies while it plays. */
@@ -82,6 +100,25 @@ const UNDO_PREFIX = /^(?:\{count\}|"[\s\S])+/;
 
 export function isUndoCommand(shape: string): boolean {
   return UNDO_SHAPES.has(shape.replace(UNDO_PREFIX, ''));
+}
+
+/**
+ * True when `shape` is an undo command AND every key token of its base shape
+ * (the count/register prefix stripped, same as `isUndoCommand`) is in
+ * `taughtKeys` — i.e. the stage's own lesson, not a recovery. `taughtKeys` is
+ * `expandKeySpecs(stage.teachesKeys)`, built once per session and passed in
+ * rather than recomputed here on every tick.
+ *
+ * ponytail: membership is per key token, not "taught as this exact undo
+ * command" — so a multi-token undo (only `g-`/`g+`) is exempt once its
+ * component keys are covered by ANY specs, even unrelated ones that were
+ * never meant to compose into it (`teachesKeys: ['gg', '-']` exempts `g-`
+ * without the stage ever teaching undo). Match whole specs instead once a
+ * stage that teaches `gg` and `-` but not `g-` actually ships.
+ */
+export function isExemptUndo(shape: string, taughtKeys: ReadonlySet<KeyToken>): boolean {
+  if (!isUndoCommand(shape)) return false;
+  return tokenize(shape.replace(UNDO_PREFIX, '')).every((key) => taughtKeys.has(key));
 }
 
 export function scoreRun(run: RunTally, par: number, difficulty: Difficulty): Score {

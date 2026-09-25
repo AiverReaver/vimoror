@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { isUndoCommand, scoreRun, type RunTally } from './index.ts';
+import { expandKeySpecs, isExemptUndo, isUndoCommand, scoreRun, type RunTally } from './index.ts';
 
 const tally = (over: Partial<RunTally> = {}): RunTally => ({ keystrokes: 5, undos: 0, hintsShown: 0, ...over });
 
@@ -33,6 +33,47 @@ describe('isUndoCommand', () => {
     for (const shape of ['x', 'dw', 'd{count}w', 'gu{count}w', 'qa', 'q', '@a', 'U', ':undo<CR>', '"ap', '"ayy']) {
       expect(isUndoCommand(shape)).toBe(false);
     }
+  });
+});
+
+describe('isExemptUndo', () => {
+  const taught = (...specs: string[]) => expandKeySpecs(specs);
+
+  it('is false for a non-undo shape, whatever is taught', () => {
+    // Mirrors `isUndoCommand`'s own "merely contains one" case: teaching `u`
+    // does not make an unrelated command exempt from anything.
+    expect(isExemptUndo('dw', taught('u', '<C-r>'))).toBe(false);
+    expect(isExemptUndo('@a', taught('u'))).toBe(false);
+  });
+
+  it('is exempt when the taught set covers every key of the base shape', () => {
+    expect(isExemptUndo('u', taught('u'))).toBe(true);
+    expect(isExemptUndo('<C-r>', taught('<C-r>'))).toBe(true);
+    // `g-` is TWO key tokens (`g`, `-`) — both must be taught.
+    expect(isExemptUndo('g-', taught('g-'))).toBe(true);
+  });
+
+  it('sees through the count/register prefix, exactly as isUndoCommand does', () => {
+    expect(isExemptUndo('{count}u', taught('u'))).toBe(true);
+    expect(isExemptUndo('"au', taught('u'))).toBe(true);
+    expect(isExemptUndo('"a{count}u', taught('u'))).toBe(true);
+  });
+
+  it('is not exempt when the stage teaches a different undo key', () => {
+    // A stage that teaches `u` alone does not excuse `<C-r>` — the two are
+    // separate lessons even though both count as undo.
+    expect(isExemptUndo('<C-r>', taught('u'))).toBe(false);
+    expect(isExemptUndo('u', taught('<C-r>'))).toBe(false);
+  });
+
+  it('needs EVERY key token of a multi-token base shape, not just one', () => {
+    expect(isExemptUndo('g-', taught('g'))).toBe(false); // `-` not taught
+    expect(isExemptUndo('g-', taught('-'))).toBe(false); // `g` not taught
+    expect(isExemptUndo('g-', taught('g', '-'))).toBe(true);
+  });
+
+  it('is false against an empty taught set', () => {
+    expect(isExemptUndo('u', new Set())).toBe(false);
   });
 });
 

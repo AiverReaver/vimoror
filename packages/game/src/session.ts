@@ -42,9 +42,16 @@ import { rejectionLine, stageKeyPolicy } from './gating.ts';
 import { allowsBeat, DEFAULT_COMFORT, type Comfort } from './gentle.ts';
 import { hintFor, type Hint } from './hints.ts';
 import { evalCondition, evaluate, type Outcome, type RuleContext } from './rules.ts';
-import { isUndoCommand, scoreRun, type Score } from './scoring.ts';
+import { isExemptUndo, isUndoCommand, scoreRun, type Score } from './scoring.ts';
 import { stepThreats } from './tick.ts';
-import type { Beat, Condition, Entity, Stage } from './schema.ts';
+import { expandKeySpecs, type Beat, type Condition, type Entity, type Stage } from './schema.ts';
+
+/**
+ * A resolved command that can surface a failure that is not its own: a replay
+ * (`@a`, `2@a`, `@@`, `.`, behind any count or register prefix) or any ex
+ * command. See `feed`'s failure tracking.
+ */
+const CAN_FAIL_INSIDE = /^(?:\d+|"[\s\S])*(?:@[\s\S]|\.)$|^:/;
 
 /** Difficulty and comfort are independent axes; neither defaults from the other. */
 export type SessionSettings = {
@@ -132,6 +139,12 @@ export class GameSession {
   readonly modifiers: Modifiers;
   /** The lose conditions this difficulty actually enforces (`difficulty.ts`). */
   readonly #lose: readonly Condition[];
+  /**
+   * `expandKeySpecs(stage.teachesKeys)`, built once here rather than per tick
+   * (`scoring.ts`'s `isExemptUndo` reads it on every resolved command) — see
+   * `scoring.ts`'s header for the undo-exemption rule this exists for.
+   */
+  readonly #undoTaught: ReadonlySet<KeyToken>;
   #entities: readonly Entity[];
   #keystrokes = 0;
   #ticks = 0;
@@ -146,6 +159,7 @@ export class GameSession {
     this.comfort = settings.comfort ?? DEFAULT_COMFORT;
     this.modifiers = modifiersFor(this.difficulty);
     this.#lose = enforcedLose(stage, this.modifiers);
+    this.#undoTaught = expandKeySpecs(stage.teachesKeys);
     // A parsed stage's options are a COMPLETE EditorOptions by construction —
     // this seam is why the schema refuses to emit a partial.
     this.#engine = new VimEngine(stage.buffer, stage.cursor, stage.options);
@@ -187,13 +201,21 @@ export class GameSession {
    * finished stage is not a penalty for nothing. `always` (`verymagic`) leaves
    * the tally alone because the run was never clean to begin with: the hint has
    * been on screen the whole time.
+   *
+   * Passes the engine's FULL state, not just buffer and cursor: `hintFor`
+   * verifies a candidate by replaying the rest of the route from it, and that
+   * replay needs the undo tree, any open recording, registers, marks — the
+   * whole thing (`hints.ts`'s header). `skipSolved: true` because a session
+   * only reaches this line while `playing` (guarded above), so a state that
+   * matches ONLY the solution's fully-solved position is a false positive —
+   * see `HintOptions.skipSolved`.
    */
   hint(): Hint | undefined {
     // A decided session is frozen for hints too, or a post-mortem hint request
     // would keep charging a score the run has already finished — `hintFor` is
     // exported and pure, so a loss screen can still show the route it took.
     if (this.#outcome.status !== 'playing' || this.modifiers.hints === 'none') return undefined;
-    const hint = hintFor(this.stage, { lines: this.#engine.lines, cursor: this.#engine.cursor });
+    const hint = hintFor(this.stage, this.#engine.state, { skipSolved: true });
     if (hint !== undefined && this.modifiers.hints === 'on-request') this.#hintsShown += 1;
     return hint;
   }
@@ -201,19 +223,58 @@ export class GameSession {
   feed(key: KeyToken): SessionEvent[] {
     if (this.#outcome.status !== 'playing') return [];
     const out: SessionEvent[] = [];
+    // A failed command still resolves and ticks (core's `InvalidCommand`
+    // precedes its own command's `CommandResolved` within the same `feed`
+    // call), so this is `command-used`'s only way to tell "reached by a
+    // working `<C-r>`" from "reached by retyping, plus a `<C-r>` that redid
+    // nothing" (`rules.ts`'s `evalCondition`).
+    //
+    // BUT a resolving command that is itself a replay (`@a`, `.`, `:normal`)
+    // surfaces its INNER keystrokes' `InvalidCommand`s through this same
+    // stream (`engine.ts` `feed`'s own comment: "a replay surfaces its inner
+    // keys' rejections through this event stream"), and decision #5's ceiling
+    // says a replay's body is invisible to `command-used` — `@a` counts as
+    // itself, not as whatever it replayed. An inner failure's `InvalidCommand`
+    // carries the FAILING SUB-KEYSTROKE's own keys (e.g. `l`), never the
+    // outer replay's keys (e.g. `@a`) — measured: `qallq` then `@a` on a
+    // 2-char line emits `InvalidCommand{keys:'l'}` before `CommandResolved
+    // {command:{keys:'@a'}}` in the SAME `feed`. Matching `keys` against the
+    // command about to resolve is what tells "this command's own failure"
+    // (keys equal — a bare `<C-r>` with nothing to redo fails as itself)
+    // apart from "a swallowed inner failure" (keys differ — a macro whose
+    // body clips one motion still resolves and ticks as a working `@a`).
+    // Without this, ANY macro/`.`/`:normal` whose body clips so much as one
+    // motion (an overshoot, a clamped verymagic bump — very plausible) would
+    // silently never satisfy a `command-used` pattern written for the replay
+    // itself, defeating the macro beat this condition kind exists to serve.
+    //
+    // The keys comparison is applied ONLY where an inner failure can occur —
+    // a replay, or an ex command (`:normal`, `:g`/`:v` run commands of their
+    // own) — because core's `InvalidCommand.keys` is not always the typed
+    // keys. Measured: a put from an empty register reports `""p` for a typed
+    // `p` or `2p`, and a visual command's failure reports the failing tail
+    // (`""p`, `:s/…/<CR>`) while it resolves as the whole selection (`vjp`,
+    // `vj:s/…/<CR>`). Neither shape can hold an inner failure, so for them
+    // ANY `InvalidCommand` in this feed is the command's own.
+    const failedKeys = new Set<string>();
     for (const e of this.#engine.feed(key)) {
       if (e.type === 'KeyRejected') {
         out.push({ type: 'KeyRejected', key: e.key, reason: e.reason, line: rejectionLine(e.reason) });
       } else if (e.type === 'InvalidCommand') {
+        failedKeys.add(e.keys);
         // `verymagic`'s "motions clamp instead of failing". Core already leaves
         // the cursor wherever the motion could not pass, so what Easy eases is
-        // the line — the command still resolves, still costs, still ticks.
+        // the line — the command still resolves, still costs, still ticks. Still
+        // recorded above unconditionally — even when this event is about to be
+        // swallowed below — so a directly-failing (non-replay) motion still
+        // marks ITS OWN tick failed on `verymagic`.
         if (this.modifiers.silenceFailedMotions && e.reason === 'motion-failed') continue;
         out.push({ type: 'CommandRefused', keys: e.keys, reason: e.reason, line: rejectionLine(e.reason) });
       } else if (e.type === 'BufferSaved' || e.type === 'QuitRequested') {
         out.push(e);
       } else if (e.type === 'CommandResolved') {
-        out.push(...this.#tick(e.command));
+        const keys = e.command.keys;
+        out.push(...this.#tick(e.command, CAN_FAIL_INSIDE.test(keys) ? failedKeys.has(keys) : failedKeys.size > 0));
       }
     }
     return out;
@@ -276,10 +337,10 @@ export class GameSession {
     return session;
   }
 
-  #tick(command: ResolvedCommand): SessionEvent[] {
+  #tick(command: ResolvedCommand, commandFailed: boolean): SessionEvent[] {
     this.#keystrokes += command.keystrokes;
     this.#ticks += 1;
-    if (isUndoCommand(command.shape)) this.#undos += 1;
+    if (isUndoCommand(command.shape) && !isExemptUndo(command.shape, this.#undoTaught)) this.#undos += 1;
     const out: SessionEvent[] = [{ type: 'Tick', command, keystrokes: this.#keystrokes }];
 
     // Half speed is a skipped chase step, not a slower one: the world still
@@ -297,6 +358,8 @@ export class GameSession {
       entities,
       keystrokes: this.#keystrokes,
       reached,
+      command,
+      commandFailed,
     };
 
     for (const beat of this.stage.beats) {
