@@ -529,15 +529,17 @@ the divergences a stage must avoid.
   common. Run sequentially, or in separate worktrees (each has its own
   `.work/`), and seed 1 reproduces id for id.
 
-- **`gen.vim`'s `Setup()` leaks an open `q` recording across batched cases**
-  (found at M6 Wave D, authoring Automation). It resets registers, marks and
-  jumps but never stops a recording, so a case that ends mid-recording poisons
-  the NEXT case's register in the same batch. Committed goldens are safe —
-  `goldens:verify` re-runs every case in its own Vim process — but any batched
-  caller (fuzz, triage, an ad-hoc route checker) can report a garbage mismatch
-  that traces to the previous case, not the one that failed. Filed as a
-  separate task, not fixed this wave; Wave D's own scratch route checker
-  worked around it by running one Vim process per prefix instead of batching.
+- **A case ending mid-recording used to corrupt the next case in the same
+  batch** (found at M6 Wave D authoring Automation, fixed 2026-09-27).
+  Batching prefixes of a stage route — `mmjqq0`, then `mmjqq03wh` — left
+  `reg_recording()` on, so the second case's first `q` stopped the leftover
+  recording instead of starting its own: three false register mismatches that
+  one-process-per-case runs never showed.
+  `s:Setup()` now stops any open recording (a typed `q` through the same `'xt'`
+  path, before `s:ResetRegisters()` clears what it wrote, and throws if the
+  recording is still on). Zero committed golden bytes changed. It bit fuzz,
+  triage and ad-hoc route checkers, never `goldens:verify`, which re-runs every
+  case alone. `@@`'s last-register memory still leaks (README detail 12).
 
 - `gen.vim` wraps **each group in its own `try`** — E353 raises a catchable
   exception out of `feedkeys`, and one `try` around the whole loop abandoned

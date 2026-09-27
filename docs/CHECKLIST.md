@@ -153,6 +153,20 @@ not a bug fix.
       still never ran. Fixed to a per-group `try` that accumulates messages.
       Found in Wave 3; no existing golden changed, because none of them ever
       threw
+- [x] **A case ending mid-recording corrupted the next case in the same
+      batch** (found at M6 Wave D, fixed 2026-09-27). `s:Setup()` reset
+      registers, marks and jumps but never stopped an open `q` recording, so
+      batching `mmjqq0` then `mmjqq03wh` made the second case's first `q` stop
+      the leftover recording instead of starting its own — three false
+      register mismatches that one-process-per-case runs never showed. Fixed:
+      `s:Setup()` feeds a typed `q` (`'xt'`, like every case key) when
+      `reg_recording()` is on, before `s:ResetRegisters()` clears what that
+      wrote, and throws if the recording survives. A scratch two-case probe
+      (case 1 ends mid-recording in normal, insert, visual, cmdline,
+      operator-pending and `"`-pending states, and via `qQ`; case 2 reads `"q`)
+      now matches the isolated run in all 10 pairs, 5 of which disagreed
+      before. Full regenerate + `goldens:verify` changed ZERO golden bytes:
+      only batched callers (fuzz, triage, route checkers) were exposed.
 
 ### Engine — four waves
 
@@ -603,7 +617,9 @@ yet** — Wave 4 starts from zero scaffolding, not partial stubs.
         keys accidentally leave a recording open (the `yq`-doesn't-stop rule
         above, hit unintentionally) corrupts every case after it in the same
         file — caught this exact bug in a first-draft case via `pnpm test`
-        after generating. And a case testing "no macro has ever run" only
+        after generating. (Recording no longer leaks: since 2026-09-27
+        `s:Setup()` stops it with a typed `q` — see the harness-limitations
+        list. `@@` still does.) And a case testing "no macro has ever run" only
         measures true if it is the FIRST thing in the file to touch `@` —
         `pnpm goldens:verify`'s isolated-vs-batched disagreement is what
         catches this one; `wave4-macros` keeps that case first for this
@@ -4723,8 +4739,9 @@ the mutation tests below restored them.
       an open `q` recording, so a batched case ending mid-recording poisons the
       next case's register; committed goldens are safe (`goldens:verify`
       re-runs every case in isolation), but any batched caller (fuzz, triage,
-      ad-hoc route checkers) can report garbage — filed as a separate task, and
-      this wave's scratch route checker now runs one Vim process per prefix
+      ad-hoc route checkers) can report garbage — filed as a separate task
+      (fixed 2026-09-27: `s:Setup()` now stops it, see the M0 harness-
+      limitations list), and this wave's scratch route checker now runs one Vim process per prefix
       instead. The scratch `par-search.ts` dedupe key was widened for Act III
       to cover the full editor state (dot record, macros and recording, marks,
       jumps, pcmark, desiredCol, search state, and the undo tree as reachable

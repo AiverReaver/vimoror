@@ -71,6 +71,19 @@ let s:tmpfile = tempname()
 " "u with nothing to undo" golden.
 function! s:Setup(case) abort
   silent! stopinsert
+  " A case whose keys end mid-recording (`qq0`) leaves `reg_recording()` ON, and
+  " nothing below resets it: the NEXT case's keys get recorded, and its own first
+  " `q` STOPS that recording instead of starting one, so its registers read back
+  " garbage (found at M6 Wave D batching prefixes of a stage route). Stopped the
+  " same way a user would, through the same 'xt' path as every case key — see
+  " hazard 1 on s:RunAndCapture. Stopping writes the recorded keys into that
+  " register, so this must run BEFORE s:ResetRegisters() below, which clears it.
+  if reg_recording() !=# ''
+    call feedkeys('q', 'xt')
+    if reg_recording() !=# ''
+      throw 'gen.vim: could not stop the previous case''s recording'
+    endif
+  endif
   call writefile(a:case.buffer, s:tmpfile)
   silent! bwipeout!
   silent! execute 'edit! ' . fnameescape(s:tmpfile)

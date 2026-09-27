@@ -110,14 +110,16 @@ case that would prove it wrong is never written).
     rule, just newly visible here. `packages/vim-core/src/state.ts`'s
     `MACRO_HALT_EXEMPT` encodes exactly the two reasons this matters for.
 12. **`reg_recording()` and `@@`'s "last register" memory are Vim globals, not
-    reset between cases.** `s:Setup()` wipes the buffer, registers and marks,
-    but has no way to force-stop a leftover recording or forget which
-    register `@@` last repeated — there is no ex command for either. A case
-    whose own keys leave a recording still open (a bare `q` that lands as a
-    failed motion instead of a stop, per detail 9's swallow-on-operator-
-    pending rule) corrupts every case after it in the same file: `q` at the
-    START of the next case's keys stops the WRONG recording instead of
-    starting a fresh one. And a case that means to test "no macro has ever
+    reset by any ex command.** A case whose own keys leave a recording still
+    open (a bare `q` that lands as a failed motion instead of a stop, per
+    detail 9's swallow-on-operator-pending rule, or a case that simply ends
+    mid-recording) used to corrupt every case after it in the same file: `q`
+    at the START of the next case's keys stopped the WRONG recording instead
+    of starting a fresh one. `s:Setup()` now stops any open recording with a
+    typed `q` through the same `'xt'` path (detail 4), BEFORE registers are
+    cleared, and throws if it is still on (fixed 2026-09-27, zero goldens
+    changed). There is still no way to forget which register `@@` last
+    repeated, so a case that means to test "no macro has ever
     run" (`@@` with nothing to repeat, E748) only measures true if it runs
     BEFORE any other case's `@` in the same file gives that memory something
     to remember — `pnpm goldens:verify` catches exactly this (its isolated,
@@ -165,7 +167,8 @@ Each case gets a genuinely fresh start:
   and `:edit`-ed rather than poked in with `setline()`, so **undo history
   starts empty** — `u` as the very first key is a no-op, exactly as in a real
   session. The wipe is not optional (detail 8).
-- All registers are cleared, `delmarks!` runs, and the baseline options are
+- A recording the previous case left open is stopped (detail 12), then all
+  registers are cleared, `delmarks!` runs, and the baseline options are
   reapplied.
 - `set nomodeline` is mandatory: case buffers are untrusted input, and a
   fuzz-generated line that looks like a modeline must never execute.
