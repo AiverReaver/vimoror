@@ -4412,8 +4412,9 @@ new `content/stages/` files, `content/campaign.json`,
       accounted for the `:w`/Stage-13 split but not the earlier 12a/12b split
       — both now read fourteen (`docs/M6-PLAN.md` fact 1).
 - [x] **Four content bypasses found and closed**, none surviving in the
-      shipped files. Three were found by the scratchpad's uniform-cost search
-      over `vim-core`'s pure `step()` (`par-search.ts`), which round-1 hand
+      shipped files. Three were found by a uniform-cost search over
+      `vim-core`'s pure `step()` (`par-search.ts`, a scratch script then, now
+      `tools/par-search.ts`), which round-1 hand
       probing had no way to reach; the fourth by a round-2 verifier running
       that same search widened to 2,000,000 states:
       1. **Inventory, a two-line direct yank.** Round 1's draft was beatable by
@@ -4836,6 +4837,59 @@ the mutation tests below restored them.
         Objects' `hole-that-remembers` (on screen at its win) already did the
         same. It is presentation in `runner.tsx`, not content.
 
+### Tooling — `tools/par-search.ts` — **done** (2026-09-27)
+
+The search that found Waves C and D's shortcuts, landed from the scratchpad so
+Waves E–G run it on every new stage: `pnpm par:search content/stages/<id>.json
+[--max N]`. The script gives node an 8 GB heap, because memory, not time, is
+what stops it. Files: `tools/par-search{,.test}.ts`, `package.json` (the
+script), and pointers in `curriculum.md` convention 11, `M6-PLAN.md`,
+`HANDOFF.md` and this doc's verification commands.
+
+- [x] **A pure `searchStage(stage, max)`** returns the report, and a guarded
+      `main()` prints it, the shape `fuzz.ts` uses. Relative imports, typed,
+      no `any`. Global: the cheapest win, then again with each taught key
+      locked. Local: per buffer-changing edit, the cheapest way to the same
+      buffer, or to the same insert-mode entry for an edit that types text.
+- [x] **Four changes from the scratch version, each for a measured reason:**
+      - **Wave D's widened dedupe key**: the whole editor state (dot, macros,
+        recording, marks, jumps, search, `desiredCol`) plus the undo tree as
+        `u`/`<C-r>` reach it. That covers each ancestor and the last-child
+        chain below it, which is exact unless the stage permits `-`/`+`; the
+        CLI warns then. Every other state field is a plain record, so JSON is
+        a faithful key.
+      - **Typed words are only the runs the solution types.** The scratch
+        version also treated every all-lowercase `allowedKeys` spec as a word,
+        so key families like `hjkl` and `dmi` were "typed" too. That added
+        branching and never a finding.
+      - **A Map-size guard**: past 15M dedupe entries the search reports a
+        lower bound instead of crashing. A Wave C verifier hit V8's
+        `RangeError: Map maximum size exceeded` at 2M states on First Blood.
+      - **The `key-locked` rejection branch is deleted.** A mutation that
+        disabled it passed every test, because it is dead: the search presses
+        only keys from the stage's own policy, and typed words come from a
+        solution the schema already checked against it.
+- [x] **Reproduces the waves' findings.** Round 1's Inventory draft gives
+      `yjjjjp` in 6 against par 13. Change & Build and First Blood report every
+      edit locally optimal, and First Blood's global search truncates at 7,
+      exactly as the scratch runs did.
+- [x] **Five tests, on inline stages small enough to finish in
+      milliseconds**, each expectation measured before it was asserted: a
+      wasteful route (`llhx` where `lx` wins), a locked key leaving no route,
+      an edit judged on its lead-in (`li` where `a` suffices), the undo tree
+      keeping two states apart, and truncation reported as a lower bound.
+      **Mutation-checked**: a lead-in goal that ignores the cursor column
+      fails the lead-in test; a dedupe key without the cursor fails the
+      wasteful test; a key without the undo view fails the undo test.
+      **That last test's first fixture did not discriminate**: `rb` then `u`
+      differs from spawn in its dot record as well as its undo tree, so the
+      mutation passed. The shipped fixture uses `ra` over an `a`, a no-op
+      replace, so `rau` differs from `ra` ONLY in the redo it holds.
+- [x] **Gate.** `pnpm typecheck` clean, `pnpm test` **1895 → 1900** (35 → 36
+      files), `pnpm validate:stages` 10/10, `pnpm test:e2e` 8/8. Goldens are
+      untouched: nothing under `packages/vim-core/` or `tools/goldens/`
+      changed.
+
 ---
 
 ## Curriculum — 14 stages in 6 acts
@@ -4925,6 +4979,9 @@ pnpm test:fuzz           # M0 — 10k random sequences diffed against real vim
 ```
 ```bash
 pnpm validate:stages     # M3 — every golden solution wins using only allowedKeys
+```
+```bash
+pnpm par:search content/stages/<id>.json   # M6 — is par honest? cheapest routes, per taught key and per edit
 ```
 ```bash
 pnpm dev:editor          # M3 — stage editor at localhost:5174

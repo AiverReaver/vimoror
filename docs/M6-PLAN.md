@@ -446,8 +446,9 @@ new cases added.
      motion inside "operator + motion" one stage before its own family, rather
      than continuing to record the divergence as open.
    - **Par optimality is not asserted from having been hand-played once — it is
-     measured**, by the scratchpad's `par-search.ts` (a uniform-cost search
-     over `vim-core`'s pure `step()`), and it is what found three of the four
+     measured**, by `par-search.ts` (a uniform-cost search over `vim-core`'s
+     pure `step()`; a scratch script during the wave, landed after it as
+     `tools/par-search.ts`), and it is what found three of the four
      content bypasses this wave closed before the stage files were frozen (a
      fourth needed the same search widened to 2M states). This bullet's own
      "Done when" said nothing about optimality; `docs/CHECKLIST.md`'s Wave C

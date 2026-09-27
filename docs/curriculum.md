@@ -296,7 +296,9 @@ Decided once here rather than per stage.
     so was deliberately left to whoever revisits Act I's difficulty.
 11. **Par is only honest if no cheaper route exists under the stage's own gate**,
     so a shipped route is measured for local optimality edit by edit, not
-    assumed from having been played once. M6 Wave C's four content bypasses are
+    assumed from having been played once — `pnpm par:search
+    content/stages/<id>.json` (`tools/par-search.ts`) does both the global and
+    the per-edit search, and its header lists what it cannot see. M6 Wave C's four content bypasses are
     the evidence a hand-played route misses this: Inventory's two-line direct
     yank (`yjjjjp`, 6 keys against a 14-key intended route), its `u`
     paste-yank-undo shortcut, its `p`/`P` register-name append trick (defeated

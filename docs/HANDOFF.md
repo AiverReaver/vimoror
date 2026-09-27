@@ -54,8 +54,8 @@ pnpm goldens:generate && pnpm test && pnpm typecheck && pnpm goldens:verify
 pnpm test:e2e
 ```
 
-  **Current as of M6 Wave D (2026-09-26): 1200 goldens, 1895 tests, and 10
-  stage files valid.** Wave A added 41 goldens and 15 `semantics.test.ts`
+  **Current as of M6 Wave D (2026-09-26), plus `tools/par-search.ts`
+  (2026-09-27): 1200 goldens, 1900 tests, and 10 stage files valid.** Wave A added 41 goldens and 15 `semantics.test.ts`
   cases for counted `u`/`<C-r>`, `aw` across an empty line, counted `ip`/`ap`,
   and `ZZ`/`ZQ`, and all 1159 earlier goldens stayed byte-identical. Wave B
   added 70 tests and no goldens: the `command-used` condition, hints that
@@ -74,8 +74,13 @@ pnpm test:e2e
   C and D (nothing under `packages/vim-core/` or `tools/goldens/` moved either
   wave) and `pnpm test:e2e` stays 8/8 throughout. Both Act III stages were also
   played in the real app, with hints read at every step boundary, and the
-  editor authored an all-of trigger round-trip. `docs/CHECKLIST.md`'s M6 Wave A
-  through D blocks have the full record. The history below stops at M5.
+  editor authored an all-of trigger round-trip. After both waves the search
+  that found their shortcuts landed as `tools/par-search.ts` (`pnpm
+  par:search content/stages/<id>.json`), with Wave D's widened dedupe key and
+  5 tests of its own: **1895 → 1900**. Run it on every new stage before
+  trusting its par; a truncated result is a lower bound, never a proof.
+  `docs/CHECKLIST.md`'s M6 Wave A through D blocks, and the par-search entry
+  after them, have the full record. The history below stops at M5.
 
   **1159 goldens, isolation verified** (every case re-run in its own Vim process
   and diffed). Nothing is mid-flight. The count has moved once since M0's 1153,

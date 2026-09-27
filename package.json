@@ -13,6 +13,7 @@
     "goldens:verify": "node tools/goldens/generate.ts --verify-isolation",
     "demo": "node tools/demo.ts",
     "validate:stages": "node tools/validate-stages.ts",
+    "par:search": "node --max-old-space-size=8192 tools/par-search.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:fuzz": "node tools/goldens/fuzz.ts",
