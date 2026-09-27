@@ -4006,7 +4006,8 @@ for refusing a Zod mirror of `EngineSnapshot`.
 ## M6 — Acts II–VI
 
 **`docs/M6-PLAN.md` is the decomposed build plan** (written 2026-09-25; **Waves
-A–D done 2026-09-26**, E–G not started) — ten facts verified against source,
+A–D done 2026-09-26**, plus a Wave B hint follow-up; E–G not started) — ten
+facts verified against source,
 seven waves A–G, and a done-line.
 Three facts change the milestone's shape: the curriculum table has **fourteen**
 rows, so M6 authors **ten** stages, not nine; four of the six remaining beats
@@ -4244,11 +4245,13 @@ scoring,gating}.ts` and five of their tests, `apps/web/src/runner.tsx`,
         passes `skipSolved`, because a playing session is never at the solved
         end.
       - Mid-command, `settled()` drops the half-typed command first, so a
-        pending `d` still hints `di(`.
+        pending `d` still hints `di(`. **Superseded 2026-09-26** (the
+        follow-up below): typed literally, that `di(` runs `dd`.
       - Worst case measured at ~9.4µs a call on the 18-key route.
       - Recorded, not fixed:
         - tier 2 (off route) is still buffer-only;
-        - a half-extended visual selection falls to tier 2;
+        - a half-extended visual selection falls to tier 2 (fixed by the
+          follow-up below: it is hinted by its tail);
         - a failed no-op step at the start of a route is skipped by last-match,
           which is harmless.
 - [x] **A clean run is reachable on the stage that teaches undo.**
@@ -4889,6 +4892,85 @@ script), and pointers in `curriculum.md` convention 11, `M6-PLAN.md`,
       files), `pnpm validate:stages` 10/10, `pnpm test:e2e` 8/8. Goldens are
       untouched: nothing under `packages/vim-core/` or `tools/goldens/`
       changed.
+
+### Wave B follow-up — a hint is what is left to press — **done** (2026-09-26)
+
+On `verymagic` the runner recomputes the hint after every key, and Wave B's
+`settled()` hinted the WHOLE step mid-command. A player who typed the hint
+literally got a different command:
+- `di(G` after `d` showed `di(`, which runs `dd` and then enters insert mode.
+- `jjf,;www` after `jjf` showed `f,`, and the `f` was consumed as the target.
+- Wave C's `act2-first-blood` (`…fzra`) showed `fz` after `f` and `ra`
+  after `r`.
+
+Files: `packages/game/src/hints.ts`, `hints.test.ts`, and a doc line in
+`session.ts`. The runner is unchanged, because the fix is in `hintFor`, which
+all its callers go through.
+
+- [x] **The decision: hint the tail of the in-flight command, proven from the
+      live state.** The two alternatives were weighed and rejected:
+      - Suppressing the hint mid-command would make it vanish at exactly the
+        point the player is following it.
+      - Rendering the typed prefix differently in the runner would still leave
+        `Hint.keys` wrong for every other caller.
+
+      How it works: when the live state is not at rest, each step's keys are
+      split, and a tail is accepted only if, fed through `step()` from the live
+      state, it finishes that step and the rest of the route replays. That is
+      tier 1's own test. Nothing reads what the player typed, so the same code
+      covers a pending operator, `f`/`r`/`q`/`m` arguments, `:` and `/` text,
+      insert sessions and visual selections. Tier 2 no longer runs
+      mid-command, because it has no replay to prove a tail with. `settled()`
+      and its two imports are deleted.
+- [x] **Which tail, when several replay:** the search starts at `j = 1` and
+      takes the longest tail first. Both rules are pinned:
+      - After `"a`, the whole `"ayy` also replays, since it re-types the
+        prefix. The hint is `yy`.
+      - After `/o`, a bare `<CR>` also replays: `/o` lands on the same cell
+        as `/oo`, but it is a different search from the route's. The hint is
+        `o<CR>`.
+- [x] **Changed pins.** Three of Wave B's pins changed:
+      - pending `d` now hints `i(` (still `onPath`);
+      - a bare `q` on `qaxq` hints `a`;
+      - `ihel` hints `lo, <Esc>`. That was previously `undefined` ("a
+        half-typed session is no state the path holds").
+- [x] **+12 tests in `hints.test.ts`, all mutation-checked.**
+      - The core property is: from every prefix of the solution, typing the
+        hint literally on `verymagic` wins. It runs over `content/stages/` by
+        directory. Built on Wave B, it was then rebased onto Waves C and D,
+        where it picked up their six stages (`act2-first-blood` included) with
+        no edit, and all ten pass. It also runs over four fixtures: find +
+        replace, charwise visual, search + ex text, and a register prefix.
+      - Point tests cover `f`→`z` / `r`→`a`, a wrong-register tail
+        (`"by`+`y`), the several-tails choice, and off-route mid-command
+        giving nothing (`j2`, where `G` would run as `2G`).
+      - All of these fail at base except the `act1-four-directions` property
+        case, since `G$` has no multi-key command. That case fails under an
+        at-rest mutation (`steps[index + 1]`).
+      - Seven mutations of the new code are each caught:
+        - no mid-command branch: 13 tests fail;
+        - tier 2 still runs mid-command: 2;
+        - the tail proves only its own step: 1;
+        - `j = 0`: 1;
+        - shortest tail first: 1;
+        - `index: k + 1`: 3;
+        - first `k` rather than last: 1.
+      - `j = 0` and shortest-first survived the first round of tests, which is
+        why the several-tails test exists.
+- [x] **Cost:** ~22µs a call mid-insert on the 18-key route, whether or not a
+      tail matches, against ~10µs at rest. It is unfiltered, because a
+      mid-command buffer has no route position to prefilter on. The
+      `ponytail:` note carries this.
+- [x] **Seen in the running app:** Grammar Awakens on `verymagic` showed
+      `typed: d` with `next: i(`, then `typed: di` with `next: (`, then the
+      deletion and `next: G (1/2)`.
+- [x] **Gate, rebased onto Waves C and D:**
+      - `pnpm typecheck` clean.
+      - `pnpm test` **1900 → 1918** (36 files). That is +12 new tests, plus 6
+        from the property running over Waves C and D's six stages. On Wave B
+        alone it was 1855 → 1867.
+      - `pnpm validate:stages` 10/10.
+      - `pnpm test:e2e` 8/8.
 
 ---
 

@@ -69,9 +69,21 @@
  * With neither matching there is no honest hint, and this returns `undefined`
  * rather than inventing one — a stage whose buffer the player has edited off the
  * solution's route needs `u`, not a keystroke from a path they are not on.
+ *
+ * **Mid-command, the hint is what is LEFT of the command, never all of it.**
+ * The runner shows the hint after every key on `verymagic`, so the hint is only
+ * right if typing it literally from HERE is right: after `d`, `di(` would run
+ * `dd`; after `f`, `f,` would find `f`. So a live state with a command in
+ * flight (a pending operator, an `f`/`r`/`q`/`:`/`/` argument, an insert
+ * session, a visual selection) is matched by splitting each step's keys and
+ * asking tier 1's own question of the tail: pressed from the live state, does
+ * it finish that step and does the rest of the route replay? Nothing reads
+ * what the player typed — a tail that replays is right however they got here.
+ * Tier 2 does not apply mid-command: it has no replay to prove a tail with,
+ * and a whole command typed on top of a half-typed one is exactly the bug.
  */
 
-import { EMPTY_PENDING, isVisual, step, tokenize, VimEngine, type EditorState, type Pos } from '@vimorror/core';
+import { render, step, tokenize, VimEngine, type EditorState, type Pos } from '@vimorror/core';
 import type { Stage } from './schema.ts';
 
 /** What the solution is at after one of its resolved commands. */
@@ -99,7 +111,7 @@ type RoutePos = {
 };
 
 export type Hint = {
-  /** The next command of the solution, as keys to press. */
+  /** What to press next: the solution's next command, or mid-command only what is left of it (`i(` after `d`). */
   readonly keys: string;
   /** How many of the solution's commands are already behind this hint. */
   readonly index: number;
@@ -184,47 +196,6 @@ function atRest(s: EditorState): boolean {
 }
 
 /**
- * If the player has a command half-typed, discard it before replaying from
- * here — `step()` can only be fed a FRESH command, and the runner recomputes a
- * hint after every key on `verymagic`, mid-command included (`d` waiting for a
- * motion, `q` waiting for a register, a live insert session).
- *
- * This is honest, not a fudge, for `pending` and `insert`: `pending` (an
- * operator, a count, a register prefix) is pure bookkeeping until the command
- * it is building actually resolves, and an `awaiting` accumulator (`:` text,
- * `/` text, `q` waiting on a register letter) is a buffer that lives outside
- * the document — neither has touched `lines`/`cursor` by itself. An open
- * insert session's edits ARE already in `lines`, but dropping the session
- * marker does not roll them back (unlike a real `<Esc>`, this never touches
- * `lines`/`cursor`); it only stops treating the session as still in flight,
- * which is precisely "what does this look like if the half-typed command
- * stopped right now".
- *
- * Visual mode is the one case here that is a weaker approximation, not an
- * honest read: extending a selection (`v` then a motion) moves `cursor` as
- * part of the still-open command, unlike an operator-pending count/register/
- * `:`-text/`q`-prefix, none of which move anything before they resolve. So
- * discarding `visualStart` here keeps the ALREADY-MOVED cursor rather than
- * rolling back to where `v` was pressed — "what does this look like if the
- * selection had never been opened" would need to be a different, cheaper
- * question this file does not need answered (no shipped stage has a
- * visual-mode solution yet; tracked in this track's outOfScopeFindings for
- * whichever stage first ships one). `mode` is normalised alongside whatever
- * it was tracking, or `dispatch()` would keep routing through
- * `stepInsert`/`stepVisual` for a session that no longer exists.
- */
-function settled(s: EditorState): EditorState {
-  if (atRest(s)) return s;
-  return {
-    ...s,
-    pending: EMPTY_PENDING,
-    insert: undefined,
-    visualStart: undefined,
-    mode: s.mode === 'insert' || s.mode === 'replace' || isVisual(s.mode) ? 'normal' : s.mode,
-  };
-}
-
-/**
  * Does the rest of the route replay identically from `start`? Feeds each
  * remaining step's keys through the pure reducer and requires that after
  * EVERY step the buffer, the cursor and the pass/fail outcome all match the
@@ -269,17 +240,35 @@ export function hintFor(stage: Hintable, live: EditorState, opts: HintOptions = 
   // replaying its own suffix, per request. Measured worst case — the longest
   // shipped solution (`act1-two-worlds`'s 18 keys / 3 commands), `hint()`
   // called at spawn every time so tier 1 always falls through to a full
-  // 3-command replay: ~10µs/call (20k calls, Node 24). Runner recomputes on
-  // every key on `verymagic`, so that is the per-keystroke cost this adds —
-  // nowhere near a frame budget. Memoize `solutionPath` per stage, and
+  // 3-command replay: ~10µs/call (20k calls, Node 24). Mid-command tries every
+  // tail of every step, unfiltered: ~22µs mid-insert on the same route, match
+  // or no match. Runner recomputes on every key on `verymagic`, so that is the
+  // per-keystroke cost this adds — nowhere near a frame budget. Memoize `solutionPath` per stage, and
   // short-circuit `replays()` on the first buffer/cursor mismatch it already
   // does, if a longer recorded solution or a pathological revisit pattern
   // ever makes this measurable.
   const steps = solutionPath(stage);
+
+  // Mid-command: the tail of some step, proven from the live state (header).
+  // From `j = 1`, longest first: never re-type what is typed (`"a"ayy` also
+  // replays), and a shorter tail that replays can be another command (`/o<CR>`
+  // for the route's `/oo<CR>`).
+  if (!atRest(live)) {
+    for (let k = steps.length - 1; k >= 0; k--) {
+      const tokens = tokenize(steps[k]!.keys);
+      for (let j = 1; j < tokens.length; j++) {
+        const keys = render(tokens.slice(j));
+        if (replays(live, [{ ...steps[k]!, keys }, ...steps.slice(k + 1)])) {
+          return { keys, index: k, total: steps.length, onPath: true };
+        }
+      }
+    }
+    return undefined;
+  }
+
   // route[k] is where the solution stands BEFORE steps[k] — so route[0] is the
   // spawn, and the hint from any matched state k is steps[k] itself.
   const route: readonly RoutePos[] = [{ lines: stage.buffer, cursor: stage.cursor }, ...steps];
-  const start = settled(live);
 
   // Backwards for tier 1, forwards for tier 2 — `findLastIndex` is ES2023 and
   // the workspace's `lib` is not, which is not worth a root tsconfig edit.
@@ -288,7 +277,7 @@ export function hintFor(stage: Hintable, live: EditorState, opts: HintOptions = 
     if (opts.skipSolved && k === steps.length) continue; // see `HintOptions.skipSolved`
     const s = route[k]!;
     if (!samePos(s.cursor, live.cursor) || !sameLines(s.lines, live.lines)) continue;
-    if (replays(start, steps.slice(k))) index = k;
+    if (replays(live, steps.slice(k))) index = k;
   }
   const onPath = index >= 0;
   if (!onPath) index = route.findIndex((s) => sameLines(s.lines, live.lines));

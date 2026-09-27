@@ -194,7 +194,8 @@ export class GameSession {
   }
 
   /**
-   * The next command of the solution from where the player actually stands.
+   * The next command of the solution from where the player actually stands —
+   * mid-command, only what is left of it (`hints.ts`'s header).
    *
    * `none` (`nomagic`) refuses outright. `on-request` (`magic`) charges the
    * clean-run flag — but only when a hint really comes back, so asking on a

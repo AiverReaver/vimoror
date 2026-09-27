@@ -7,11 +7,11 @@
  * by another route is still on the path.
  */
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { initState, VimEngine } from '@vimorror/core';
+import { initState, tokenize, VimEngine } from '@vimorror/core';
 import { GameSession, hintFor, parseStage, solutionPath, type Stage } from './index.ts';
 
 const stagesDir = fileURLToPath(new URL('../../../content/stages', import.meta.url));
@@ -94,11 +94,11 @@ describe('hintFor', () => {
     expect(hintFor(grammar(), off)).toBeUndefined();
   });
 
-  it('gives nothing mid-insert — a half-typed session is no state the path holds', () => {
+  it('mid-insert, hints only what is left of the session — the part already typed is not typed twice', () => {
     const session = new GameSession(insert());
     session.feedKeys('ihel');
     expect(session.engine.lines).toEqual(['helworld']);
-    expect(session.hint()).toBeUndefined();
+    expect(session.hint()).toEqual({ keys: 'lo, <Esc>', index: 0, total: 3, onPath: true });
   });
 });
 
@@ -359,10 +359,10 @@ describe('hidden state — undo, recording and command-used routes', () => {
     // (which would be consumed as a register name, not a delete).
     const hint = hintFor(stage, session.engine.state, { skipSolved: true });
     expect(hint?.keys).not.toBe('x');
-    // Honest answer: discarding the half-typed `q` (`settled()`) puts the
-    // player back at spawn, and the route's first command is the very `qa`
-    // they were in the middle of.
-    expect(hint?.keys).toBe('qa');
+    // Honest answer: the player is halfway through the route's first command,
+    // so the hint is the half they have not typed. `qa` here would record into
+    // `q` and then append.
+    expect(hint?.keys).toBe('a');
   });
 
   it('a stray earlier mark does not fool the per-step cursor check inside replays()', () => {
@@ -447,11 +447,10 @@ describe('hidden state — undo, recording and command-used routes', () => {
     expect(session.outcome).toEqual({ status: 'won' });
   });
 
-  it('mid-command: a half-typed d at spawn still hints the route\'s first command', () => {
-    // Measured against BASE: `hintFor` already returned `di(` here because
-    // `d` never touches the buffer or cursor before it resolves. The new
-    // replay-based matcher has to be at least as good — verified by actually
-    // discarding the half-typed `d` and replaying from there (`settled()`).
+  it('mid-command: a half-typed d at spawn hints the rest of the route\'s first command', () => {
+    // Wave B pinned `di(` here, and the runner shows the hint after every key
+    // on `verymagic`, so a player who typed it literally got `dd` and then
+    // insert mode. The hint is what to press FROM HERE: `i(`.
     const stage = parseStage({
       id: 'grammar-shaped',
       act: 1,
@@ -464,13 +463,9 @@ describe('hidden state — undo, recording and command-used routes', () => {
     const session = new GameSession(stage);
     session.feed('d');
     expect(session.engine.pending.operator).toBe('d');
-    // Not just `.keys`: `onPath` too. Feeding `di(` from a state that ALREADY
-    // has `d` pending does not accumulate into `di(` — a second `d` triggers
-    // the `dd` shortcut instead, opening insert and typing `(` as literal
-    // text (measured) — so without discarding the half-typed `d` first, tier
-    // 1's replay genuinely fails here and only tier 2's buffer-only fallback
-    // happens to still land on the right KEYS, with `onPath: false`.
-    expect(hintFor(stage, session.engine.state)).toEqual({ keys: 'di(', index: 0, total: 2, onPath: true });
+    // Not just `.keys`: `onPath` too — the remainder is verified by the same
+    // replay tier 1 uses, from the live state with `d` still pending.
+    expect(hintFor(stage, session.engine.state)).toEqual({ keys: 'i(', index: 0, total: 2, onPath: true });
   });
 
   it('hint() never mutates the live engine — mid-recording included', () => {
@@ -490,5 +485,98 @@ describe('hidden state — undo, recording and command-used routes', () => {
     session.hint();
     session.hint();
     expect(session.score.hintsShown).toBe(2);
+  });
+});
+
+/**
+ * The runner recomputes the hint after every key on `verymagic`, mid-command
+ * included, so the hint is only ever right if TYPING IT LITERALLY is right.
+ * Found on shipped routes: `di(G` after `d` hinted `di(` (→ `dd`, then insert
+ * mode), `jjf,;www` after `jjf` hinted `f,` (→ `f` found as the target).
+ */
+describe('mid-command: the hint is what is left to press, never the whole command again', () => {
+  // Follow the hint literally, as a player on `verymagic` would, from wherever
+  // `prefix` left them. The bound only stops a hint loop from hanging the run.
+  const follow = (stage: Stage, prefix: readonly string[]) => {
+    const session = new GameSession(stage, { difficulty: 'verymagic' });
+    for (const key of prefix) session.feed(key);
+    for (let n = 0; n < 32 && session.outcome.status === 'playing'; n++) {
+      const hint = session.hint();
+      if (hint === undefined) break;
+      session.feedKeys(hint.keys);
+    }
+    return session.outcome.status;
+  };
+
+  // Every prefix of the solution, stopping mid-command wherever it happens to.
+  const fromEveryPrefix = (stage: Stage) => {
+    const keys = tokenize(stage.solution);
+    return keys.map((_, n) => ({ prefix: keys.slice(0, n).join(''), outcome: follow(stage, keys.slice(0, n)) }));
+  };
+  const allWon = (stage: Stage) =>
+    tokenize(stage.solution).map((_, n) => ({ prefix: tokenize(stage.solution).slice(0, n).join(''), outcome: 'won' }));
+
+  // Read by directory rather than by name, so a stage that moves or lands
+  // (M6 Wave C's `act2-first-blood`) is covered without editing this file.
+  it.each(readdirSync(stagesDir).filter((f) => f.endsWith('.json')))('%s: the hint, typed literally from any prefix of the route, wins', (file) => {
+    const stage = loadStage(file);
+    expect(fromEveryPrefix(stage)).toEqual(allWon(stage));
+  });
+
+  // Shapes the shipped stages do not reach yet: `act2-first-blood`'s find and
+  // replace (`fz`, `ra` — both consume the next key as their argument), and a
+  // half-extended visual selection, which Wave B recorded as falling to tier 2.
+  const fixture = (id: string, buffer: string[], solution: string, lines: string[]) =>
+    parseStage({ id, act: 1, title: id, buffer, par: tokenize(solution).length, solution, win: [{ kind: 'buffer-equals', lines }] });
+
+  it.each([
+    ['find then replace', fixture('find-replace', ['a fizz of z'], 'fzra', ['a fiaz of z'])],
+    ['charwise visual', fixture('visual-route', ['one', 'two', 'three'], 'vjd', ['wo', 'three'])],
+    ['search and ex text', fixture('ex-route', ['one', 'two'], '/two<CR>:s/t/T/<CR>', ['one', 'Two'])],
+    ['register prefix', fixture('register-route', ['one', 'two'], '"ayyj"ap', ['one', 'two', 'one'])],
+  ])('%s: the hint, typed literally from any prefix of the route, wins', (_, stage) => {
+    expect(fromEveryPrefix(stage)).toEqual(allWon(stage));
+  });
+
+  it('after f, the hint is the find target alone; after r, the replacement alone', () => {
+    const stage = fixture('find-replace', ['a fizz of z'], 'fzra', ['a fiaz of z']);
+    const session = new GameSession(stage);
+    session.feed('f');
+    expect(session.hint()).toEqual({ keys: 'z', index: 0, total: 2, onPath: true });
+    session.feedKeys('zr');
+    expect(session.hint()).toEqual({ keys: 'a', index: 1, total: 2, onPath: true });
+  });
+
+  it('when several tails replay, the longest that is not the whole command wins', () => {
+    // After `"a`, `"ayy` replays too (`"a"ayy` yanks into `a`), but it re-types
+    // what the player already typed; the hint is `yy`.
+    const register = new GameSession(fixture('register-route', ['one', 'two'], '"ayyj"ap', ['one', 'two', 'one']));
+    register.feedKeys('"a');
+    expect(register.hint()?.keys).toBe('yy');
+    // After `/o`, a bare `<CR>` replays too (`/o` finds the same cell `/oo`
+    // does), but it is a different search than the route's; the hint is `o<CR>`.
+    const search = new GameSession(fixture('search-tail', ['xoo o'], '/oo<CR>x', ['xo o']));
+    search.feedKeys('/o');
+    expect(search.hint()?.keys).toBe('o<CR>');
+  });
+
+  it('a tail that finishes the step but into the wrong register is not a hint — the rest of the route has to replay too', () => {
+    // `"by` then `y` resolves as `"byy`: same buffer, same cursor, at rest,
+    // exactly what the route's `"ayy` records. Only replaying on to `"ap`,
+    // which puts from an empty `a`, shows the player is not on the route.
+    const stage = fixture('register-route', ['one', 'two'], '"ayyj"ap', ['one', 'two', 'one']);
+    const session = new GameSession(stage);
+    session.feedKeys('"by');
+    expect(session.hint()).toBeUndefined();
+  });
+
+  it('a half-typed command that does not lead back onto the route gets nothing, not a command it would swallow', () => {
+    // At rest after `j` the player is off the route and tier 2 says `G`. With
+    // a `2` pending, `G` would run as `2G` — so there is no honest hint.
+    const session = new GameSession(nav());
+    session.feed('j');
+    expect(session.hint()?.keys).toBe('G');
+    session.feed('2');
+    expect(session.hint()).toBeUndefined();
   });
 });
