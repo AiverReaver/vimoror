@@ -326,6 +326,92 @@ describe('hidden state — undo, recording and command-used routes', () => {
     expect(hint).toEqual({ keys: '/foo<CR>', index: 0, total: 2, onPath: false });
   });
 
+  it('off the route, never hints a step that fails or goes nowhere from where the player stands', () => {
+    // Measured on an Act III draft, shrunk: a motion (`j`) right after an
+    // edit, then a macro. Pressing `@q` while q is still recording stores
+    // `xj@q`, not `xj`, so tier 1 rejects every later position. The buffer is
+    // still on the route, and tier 2's first buffer match is "after `x`",
+    // whose step is `j`. Before tier 2 checked where its step leads, it said
+    // `j` here, and again after each `j`, until `j` was refused on the last
+    // line.
+    const stage = parseStage({
+      id: 'macro-then-move',
+      act: 1,
+      title: 'Macro Then Move',
+      buffer: ['top', 'xa', 'xb', 'xc', 'end'],
+      par: 8,
+      solution: 'jqqxjq@q',
+      win: NEVER,
+    });
+    const session = new GameSession(stage);
+    session.feedKeys('jqqxj@qq');
+    expect(session.engine.lines).toEqual(['top', 'a', 'xb', 'xc', 'end']); // the route's own buffer after `x`
+    expect(session.engine.state.registers['q']?.text).toBe('xj@q');
+    expect(session.hint()).toBeUndefined();
+  });
+
+  it('off the route, a step that rejoins the route is hinted even when it lands off the route\'s own cursor', () => {
+    // The Echo's shape (`act3-echo`): `u<C-r>` parks the cursor at the
+    // change's start, 0:0, not the route's 0:2. From there `j` lands on 1:0,
+    // not the route's 1:2, but the route's next `0` goes to 1:0 anyway, so
+    // the player is back on the route. A tier 2 that required `j` to land
+    // exactly where the route's `j` does gave nothing here.
+    const stage = parseStage({
+      id: 'echo-shaped',
+      act: 1,
+      title: 'Echo Shaped',
+      buffer: ['teh a', 'teh b'],
+      par: 13,
+      solution: 'cwthe<Esc>j0.',
+      win: NEVER,
+    });
+    const session = new GameSession(stage);
+    session.feedKeys('cwthe<Esc>u<C-r>');
+    expect(session.engine.cursor).toEqual({ line: 0, col: 0 });
+    expect(session.hint()).toEqual({ keys: 'j', index: 1, total: 4, onPath: false });
+    session.feed('j');
+    expect(session.hint()).toEqual({ keys: '.', index: 3, total: 4, onPath: true });
+  });
+
+  it('off the route, reaching the route\'s end only counts for the route\'s last command', () => {
+    // `hint()` passes `skipSolved`, so tier 2 judges where its step leads the
+    // same way. Otherwise `` `m `` here "reached" the end (0:0, same buffer),
+    // the next call refused that end, and it said `` `m `` forever: this
+    // player's jumplist sends `<C-o>` to line 2, not line 1.
+    const jumps = parseStage({
+      id: 'jump-route',
+      act: 1,
+      title: 'Jump Route',
+      buffer: ['a', 'bb', 'c'],
+      par: 11,
+      solution: 'mmjx`m<C-o><C-i>',
+      win: NEVER,
+    });
+    const lost = new GameSession(jumps);
+    lost.feedKeys('mmjxj');
+    expect(lost.hint()).toBeUndefined();
+    // The route's LAST command may finish it: Grammar Awakens' `G` from
+    // anywhere after `di(`, which the rule above would otherwise refuse.
+    const grammarShaped = parseStage({
+      id: 'grammar-shaped',
+      act: 1,
+      title: 'Grammar Shaped',
+      buffer: ['delete the (parenthetical) doubt', 'keep this line', 'and this one too'],
+      par: 5,
+      solution: 'di(G',
+      win: NEVER,
+    });
+    const session = new GameSession(grammarShaped);
+    session.feedKeys('di(h');
+    expect(session.hint()).toEqual({ keys: 'G', index: 1, total: 2, onPath: false });
+    // ...and only if it comes to rest. `qaxq`'s closing `q`, pressed by a
+    // player who never started recording, opens a register wait on the end's
+    // exact buffer and cursor.
+    const unrecorded = new GameSession(parseStage({ ...macroRoute(), solution: 'qaxq', par: 4 }));
+    unrecorded.feed('x');
+    expect(unrecorded.hint()).toBeUndefined();
+  });
+
   it('a bare q mid-command (awaiting a register letter) is never told to press the delete that comes after it', () => {
     // The track's own prompt names this exact shape: "a lone `q` from a state
     // that is not recording starts waiting for a register and changes neither

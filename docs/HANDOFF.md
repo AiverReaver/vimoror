@@ -708,8 +708,14 @@ the code until a stage trips on it:
   known weakness recorded in `tools/spaced-repetition.ts`.
 - **`hintFor` takes an `EditorState` now** and replays the rest of the route
   through `step()`. Any state core grows later is covered automatically. Tier 2
-  (off the route) is still buffer-only, and measured safe on the four shipped
-  stages.
+  (off the route) matches on the buffer. Since 2026-09-27 the candidate's step,
+  pressed from the player's state, must also come to rest back ON the route,
+  meaning tier 1 accepts the result. It need not land on the route's own
+  cursor. Before this, a motion right after an edit (Wave D's Automation draft,
+  `j` after `D`) was hinted forever. Now a player that no step can bring back
+  gets `undefined`. The lookahead judges with the caller's `skipSolved`, and
+  only the route's last command may count reaching the end. It is one step
+  deep, so a hint that needs pressing twice to rejoin the route is refused.
 - **`docs/M6-PLAN.md` was untracked while Waves A and B ran**, so no worktree
   could read it. Every agent read it from the main checkout. Commit it with the
   waves.

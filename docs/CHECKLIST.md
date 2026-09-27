@@ -4249,7 +4249,8 @@ scoring,gating}.ts` and five of their tests, `apps/web/src/runner.tsx`,
         follow-up below): typed literally, that `di(` runs `dd`.
       - Worst case measured at ~9.4µs a call on the 18-key route.
       - Recorded, not fixed:
-        - tier 2 (off route) is still buffer-only;
+        - tier 2 (off route) is still buffer-only (fixed 2026-09-27, see
+          "Off-route hints" below);
         - a half-extended visual selection falls to tier 2 (fixed by the
           follow-up below: it is hinted by its tail);
         - a failed no-op step at the start of a route is skipped by last-match,
@@ -4712,7 +4713,8 @@ the mutation tests below restored them.
         costs a retry." (b) Off-route tier-2 hints can repeat a step that does
         not converge, or even one that fails every time — `hints.ts`'s generic
         fallback (the first route position with the same buffer; the runner
-        says "off the route"). Filed as a separate task (below). It can never
+        says "off the route"). Filed as a separate task (below), and fixed in
+        "Off-route hints" after the follow-up. It can never
         cost a run: only `nomagic` enforces the budget, and `nomagic` shows no
         hints.
 - [x] **Harness and tooling facts found this wave (`HANDOFF.md`'s harness
@@ -4735,7 +4737,8 @@ the mutation tests below restored them.
       draft had 86- and 98-character lines and was rewritten for it.
 - [x] **Two tasks filed as separate, out of Wave D's scope (chips shown to the
       user, not fixed here):** `hints.ts`'s tier-2 off-route non-convergence
-      (the lead ruling above); `gen.vim`'s open-recording leak.
+      (the lead ruling above; fixed 2026-09-27, "Off-route hints" below);
+      `gen.vim`'s open-recording leak.
 - [x] **The Wave D unit test** (`docs/M6-PLAN.md`'s own done-line: "the undo
       boss is unwinnable without `<C-r>`"). `packages/game/src/session.test.ts`,
       next to "the undo boss fixture" block, loads the SHIPPED
@@ -4971,6 +4974,64 @@ all its callers go through.
         alone it was 1855 → 1867.
       - `pnpm validate:stages` 10/10.
       - `pnpm test:e2e` 8/8.
+
+### Off-route hints — Wave D's filed task — **done** (2026-09-27)
+
+- [x] **A tier-2 hint must put the player back on the route.** Wave D's lead
+      ruling (b). Measured on a draft of `act3-automation`: after
+      `mmjqq0wwwhDj@qq`, `@q` pressed during the recording stores the wrong
+      macro, so tier 1 rejects every position. The buffer is still on the
+      route, and the first buffer match is "after `D`", whose step is `j`. The
+      hint said `j` again after every `j`, until `j` was refused on the last
+      line.
+      - The rule: a tier-2 candidate's step, pressed from the live state, must
+        come to rest where tier 1 accepts. It need not land on the route's own
+        cursor. The Echo's `u<C-r>` still hints `j (1/12, off the route)` and
+        then `. (3/12)`, exactly as Wave D recorded.
+      - **The first version was wrong, and every test passed it.** It required
+        the step to land exactly on the route's next buffer and cursor. Rebased
+        onto Waves C and D, a sweep found it broke the Echo case above.
+      - Tier 1 moved into `onRoute()`, so tier 2 can ask it about the state
+        after a step. That lookahead uses the caller's `skipSolved`. Without
+        it, a step that reached the end's buffer and cursor without winning
+        was hinted forever (Automation's `` `m ``, before a jumplist the player
+        had changed). The route's last command is exempt, or `di(h` on Grammar
+        Awakens loses its `G`.
+- [x] **The sweep:** every shipped stage, every solution prefix, plus one of
+      `j k h l w b u <C-r> 0 $`, then the hints followed on `verymagic`. That
+      is 1990 runs, compared with main:
+      - loops (the same hint again from the same state): 280 → 0;
+      - wins: 1212 → 1330;
+      - no hint: 497 → 659;
+      - one loss on both sides: `act2-grammar-awakens` after `di(j`, where
+        the threat reaches the cursor.
+      - One run won on main and now gets no hint:
+        `act2-precision-objects`, `…jwp0`. There `%` from column 0 jumps to
+        the wrong paren, and a second `%` jumps back onto the route. A one-step
+        lookahead cannot see that.
+      - "No hint → no hint" hides some wrong hints main gave. For example, on
+        `act1-two-worlds` after `l`, main hinted `ihello, <Esc>`, which inserts
+        into the middle of the word.
+- [x] **Tests** in `hints.test.ts`, all inline fixtures:
+      - The loop, a 5-line fixture (`jqqxjq@q`, player `jqqxj@qq`): no hint.
+        It fails on main with `j` at index 3.
+      - The Echo's shape, `cwthe<Esc>j0.` after `cwthe<Esc>u<C-r>`: `j`,
+        then `.`.
+      - The end rules: a jumplist route gives no hint, `di(G` after `di(h`
+        gives `G`, and `qaxq` after `x` gives no hint (its closing `q`, from
+        a player who is not recording, only opens a register wait).
+      - Five variants are each caught: main's `hints.ts` (2 tests fail); an
+        exact landing (2); a lookahead without `skipSolved` (1); no
+        last-command exemption (1); no at-rest check (1).
+- [x] **Cost:** ~47µs for the off-route call on Automation, against ~33µs for
+      the old buffer-only match. The Echo's is ~20µs, against ~12µs.
+- [x] **Recorded, not fixed:** the lookahead is one step deep. A hint that
+      would only rejoin the route when pressed twice (the `%` case) is refused.
+- [x] **Not a soft-lock, before or after:** only `nomagic` enforces
+      `keystrokes-over`, and `nomagic` shows no hints.
+- [x] **Gate, on main at `3c9aca2`:** `pnpm typecheck` clean; `pnpm test`
+      1918 → 1921 (the three tests above); `pnpm validate:stages` 10/10;
+      `pnpm test:e2e` 8/8.
 
 ---
 

@@ -57,14 +57,21 @@
  *    actual (full) state. The LAST such state wins, so a solution that
  *    revisits a position hints the later work rather than sending the player
  *    back through it.
- * 2. **Off path** — only the buffer matches (no replay check: a player who has
- *    wandered off the route by definition is not about to replay it). The
- *    FIRST such state wins: the player has the right text and has wandered, so
- *    the earliest command that fits is the one that gets them moving again
- *    rather than the last. Unlike tier 1, tier 2 has no analogous hidden-state
- *    bug to fix — measured: nothing in the shipped stages reaches tier 2 by a
- *    route where buffer-only matching also picks the wrong command, because a
- *    buffer match alone is already the loosest thing this file will accept.
+ * 2. **Off path** — the buffer matches, and the candidate's step, pressed from
+ *    the player's state, puts them back ON the route: it comes to rest, and
+ *    tier 1 accepts where it leaves them. The FIRST such state wins: the
+ *    player has the right text and has wandered, so the earliest command
+ *    that fits is the one that gets them moving again rather than the last.
+ *    It need not land where the route's own step does — `j` from the wrong
+ *    column is fine when the route's next command is `0` (the Echo's
+ *    `u<C-r>`). Until 2026-09-27
+ *    the buffer match was all of it, and an Act III draft measured the cost:
+ *    "after `D`", whose step is `j`, matched a player a line further down whose
+ *    macro was wrong, and it said `j` again after every `j` until `j` was
+ *    refused on the last line. Where the step leads is judged with the caller's
+ *    `skipSolved`, or a step that reaches the end's buffer and cursor without
+ *    winning is hinted forever (`` `m `` before a jumplist the player has
+ *    changed) — except the route's LAST command, which is allowed to finish it.
  *
  * With neither matching there is no honest hint, and this returns `undefined`
  * rather than inventing one — a stage whose buffer the player has edited off the
@@ -116,7 +123,7 @@ export type Hint = {
   /** How many of the solution's commands are already behind this hint. */
   readonly index: number;
   readonly total: number;
-  /** False when only the buffer matched — the player has wandered off the route. */
+  /** False when only the buffer matched, and this step puts the player back on the route — they have wandered off it. */
   readonly onPath: boolean;
 };
 
@@ -235,6 +242,21 @@ function replays(start: EditorState, steps: readonly SolutionStep[]): boolean {
   return true;
 }
 
+/**
+ * Tier 1: the LAST route position whose buffer and cursor match `live` and from
+ * which the rest of the route replays, or -1. Backwards — `findLastIndex` is
+ * ES2023 and the workspace's `lib` is not, which is not worth a root tsconfig
+ * edit.
+ */
+function onRoute(live: EditorState, steps: readonly SolutionStep[], route: readonly RoutePos[], skipSolved = false): number {
+  for (let k = route.length - 1; k >= 0; k--) {
+    if (skipSolved && k === steps.length) continue; // see `HintOptions.skipSolved`
+    const s = route[k]!;
+    if (samePos(s.cursor, live.cursor) && sameLines(s.lines, live.lines) && replays(live, steps.slice(k))) return k;
+  }
+  return -1;
+}
+
 export function hintFor(stage: Hintable, live: EditorState, opts: HintOptions = {}): Hint | undefined {
   // ponytail: the path is replayed, and every tier-1 candidate re-verified by
   // replaying its own suffix, per request. Measured worst case — the longest
@@ -270,17 +292,18 @@ export function hintFor(stage: Hintable, live: EditorState, opts: HintOptions = 
   // spawn, and the hint from any matched state k is steps[k] itself.
   const route: readonly RoutePos[] = [{ lines: stage.buffer, cursor: stage.cursor }, ...steps];
 
-  // Backwards for tier 1, forwards for tier 2 — `findLastIndex` is ES2023 and
-  // the workspace's `lib` is not, which is not worth a root tsconfig edit.
-  let index = -1;
-  for (let k = route.length - 1; k >= 0 && index < 0; k--) {
-    if (opts.skipSolved && k === steps.length) continue; // see `HintOptions.skipSolved`
-    const s = route[k]!;
-    if (!samePos(s.cursor, live.cursor) || !sameLines(s.lines, live.lines)) continue;
-    if (replays(live, steps.slice(k))) index = k;
-  }
+  let index = onRoute(live, steps, route, opts.skipSolved);
   const onPath = index >= 0;
-  if (!onPath) index = route.findIndex((s) => sameLines(s.lines, live.lines));
+  // Tier 2: the first buffer match whose own step, pressed from here, puts the
+  // player back on the route (header). Measured: ~47µs on `act3-automation`'s
+  // off-route state, against ~33µs for the buffer-only match it replaced.
+  if (!onPath) {
+    index = route.findIndex((s, k) => {
+      if (k === steps.length || !sameLines(s.lines, live.lines)) return false;
+      const after = tokenize(steps[k]!.keys).reduce((state, key) => step(state, key).state, live);
+      return atRest(after) && onRoute(after, steps, route, opts.skipSolved && k < steps.length - 1) >= 0;
+    });
+  }
 
   // Past the end is the solved case, not a failure: there is nothing left to hint.
   const next = index < 0 ? undefined : steps[index];
