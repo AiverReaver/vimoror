@@ -41,10 +41,10 @@ import {
 import { rejectionLine, stageKeyPolicy } from './gating.ts';
 import { allowsBeat, DEFAULT_COMFORT, type Comfort } from './gentle.ts';
 import { hintFor, type Hint } from './hints.ts';
-import { evalCondition, evaluate, type Outcome, type RuleContext } from './rules.ts';
+import { allConditionsHold, evaluate, type Outcome, type RuleContext } from './rules.ts';
 import { isExemptUndo, isUndoCommand, scoreRun, type Score } from './scoring.ts';
 import { stepThreats } from './tick.ts';
-import { expandKeySpecs, type Beat, type Condition, type Entity, type Stage } from './schema.ts';
+import { beatConditions, expandKeySpecs, type Beat, type Condition, type Entity, type Stage } from './schema.ts';
 
 /**
  * A resolved command that can surface a failure that is not its own: a replay
@@ -363,7 +363,11 @@ export class GameSession {
     };
 
     for (const beat of this.stage.beats) {
-      if (this.#firedBeats.has(beat.id) || !evalCondition(beat.on, ctx)) continue;
+      // ALL of the beat's conditions must hold on this tick — a scalar `on`
+      // is one condition, same as always; an array trigger (M6 Wave D) reuses
+      // `win`'s own all-of rule via `allConditionsHold` rather than a second
+      // `.every(evalCondition)`.
+      if (this.#firedBeats.has(beat.id) || !allConditionsHold(beatConditions(beat), ctx)) continue;
       // Marked fired whether or not it is emitted, so comfort settings change
       // WHICH beats a player sees and nothing else — same buffer, same ticks,
       // same outcome, and a replay reproduces under either setting.

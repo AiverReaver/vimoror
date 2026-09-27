@@ -1,0 +1,75 @@
+{
+  "id": "act2-first-blood",
+  "act": 2,
+  "title": "First Blood",
+  "buffer": [
+    "the messagez is almost ready to send",
+    "check the kname twice before you commit",
+    "delete the loose scrzp of text",
+    "then leave it exactly as it stands"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "allowedKeys": [
+    "hjkl",
+    "0",
+    "we",
+    "fz",
+    "xX",
+    "ra",
+    "u",
+    "<C-r>"
+  ],
+  "teachesKeys": [
+    "xX",
+    "r",
+    "u",
+    "<C-r>"
+  ],
+  "par": 12,
+  "solution": "wexu<C-r>jXjfzra",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "the message is almost ready to send",
+        "check the name twice before you commit",
+        "delete the loose scrap of text",
+        "then leave it exactly as it stands"
+      ]
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 45
+    }
+  ],
+  "beats": [
+    {
+      "id": "first-cut",
+      "text": "You have never deleted anything before. It is duller than you expected.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "the message is almost ready to send",
+          "check the kname twice before you commit",
+          "delete the loose scrzp of text",
+          "then leave it exactly as it stands"
+        ]
+      }
+    },
+    {
+      "id": "chose-it-again",
+      "text": "You had it back. You let it go again.",
+      "startling": false,
+      "on": {
+        "kind": "command-used",
+        "pattern": "^<C-r>$"
+      }
+    }
+  ]
+}

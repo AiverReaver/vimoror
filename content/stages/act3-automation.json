@@ -1,0 +1,92 @@
+{
+  "id": "act3-automation",
+  "act": 3,
+  "title": "Automation",
+  "buffer": [
+    "first, note where you are, say it once, come back here to check",
+    "lock the door lock the door",
+    "shut the window shut the window",
+    "feed the cat feed the cat",
+    "cover the pot cover the pot",
+    "water the plant water the plant",
+    "back to check, back to where you were, back to check once more"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "allowedKeys": [
+    "j",
+    "k",
+    "0",
+    "w",
+    "h",
+    "D",
+    "q@",
+    "m",
+    "`",
+    "'",
+    "<C-o><C-i>"
+  ],
+  "teachesKeys": [
+    "q@",
+    "m",
+    "`",
+    "'",
+    "<C-o><C-i>"
+  ],
+  "par": 24,
+  "solution": "mmqqj0wwwhDq@q@@@@@@`m<C-o><C-i>",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "first, note where you are, say it once, come back here to check",
+        "lock the door",
+        "shut the window",
+        "feed the cat",
+        "cover the pot",
+        "water the plant",
+        "back to check, back to where you were, back to check once more"
+      ]
+    },
+    {
+      "kind": "command-used",
+      "pattern": "^\\d*<C-i>$"
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 60
+    }
+  ],
+  "beats": [
+    {
+      "id": "the-macro-that-isnt-yours",
+      "text": "It does not ask you again. You already taught it what to do, and now it just does it.",
+      "startling": false,
+      "on": {
+        "kind": "command-used",
+        "pattern": "^\\d*@[a-z@]$"
+      }
+    },
+    {
+      "id": "said-once",
+      "text": "Every line says its one thing now. You still feel like checking.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "first, note where you are, say it once, come back here to check",
+          "lock the door",
+          "shut the window",
+          "feed the cat",
+          "cover the pot",
+          "water the plant",
+          "back to check, back to where you were, back to check once more"
+        ]
+      }
+    }
+  ]
+}

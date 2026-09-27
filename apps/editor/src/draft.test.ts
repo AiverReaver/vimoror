@@ -31,6 +31,8 @@ import {
   safeExportStage,
   specsOrAbsent,
   stageFileName,
+  triggerConditions,
+  triggerFromConditions,
   withField,
   withOption,
   type DraftEntity,
@@ -121,6 +123,30 @@ describe('readDraft', () => {
     const exported = exportStage(draft);
     expect(readDraft(exported)).toEqual(draft);
     expect(exported).toEqual(exportStage(readDraft(exported)));
+  });
+
+  it("round-trips a beat whose trigger is an all-of ARRAY byte-identically (M6 Wave D)", () => {
+    // The schema's own canonical form (`beatTriggerSchema`'s comment): two or
+    // more conditions is an array, never a one-element wrapper — so this is
+    // the shape `triggerFromConditions` must actually write, not merely one
+    // the schema would accept.
+    const draft: StageDraft = {
+      ...blankStage(),
+      beats: [
+        {
+          ...blankBeat([], 'exit'),
+          on: [{ kind: 'buffer-equals', lines: [''] }, blankCondition('command-used')],
+        },
+      ],
+    };
+    const exported = exportStage(draft);
+    expect(readDraft(exported)).toEqual(draft);
+    expect(exported).toEqual(exportStage(readDraft(exported)));
+    // Order preserved too, not just presence — a `flatMap` that reversed or
+    // deduped the list would still pass a bare `toEqual` on the parsed object
+    // in some shapes, but not this.
+    const roundTripped = JSON.parse(exported) as { beats: [{ on: { kind: string }[] }] };
+    expect(roundTripped.beats[0].on.map((c) => c.kind)).toEqual(['buffer-equals', 'command-used']);
   });
 
   it('rejects a file whose buffer is not lines of text', () => {
@@ -480,5 +506,32 @@ describe('listOf', () => {
     // The panels write back by index, so dropping a member would renumber the
     // survivors and send the author's next edit to the wrong one.
     expect(listOf([null, { kind: 'cursor-on' }])).toHaveLength(2);
+  });
+});
+
+describe('triggerConditions / triggerFromConditions — the beat-trigger panel (M6 Wave D)', () => {
+  const a = blankCondition('cursor-on', 'exit');
+  const b = blankCondition('command-used');
+
+  it('a scalar trigger normalizes to a one-element list for the panel to render', () => {
+    expect(triggerConditions(a)).toEqual([a]);
+  });
+
+  it('an array trigger passes through as itself', () => {
+    expect(triggerConditions([a, b])).toEqual([a, b]);
+  });
+
+  it('an absent trigger (a hand-edited file) renders as no conditions, not a crash', () => {
+    expect(triggerConditions(undefined)).toEqual([]);
+  });
+
+  it('writing ONE condition back never wraps it — the schema\'s canonical form, not a one-element array', () => {
+    const written = triggerFromConditions([a]);
+    expect(written).toEqual(a);
+    expect(Array.isArray(written)).toBe(false);
+  });
+
+  it('writing two or more writes the array, in the same order', () => {
+    expect(triggerFromConditions([a, b])).toEqual([a, b]);
   });
 });

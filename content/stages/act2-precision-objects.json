@@ -1,0 +1,112 @@
+{
+  "id": "act2-precision-objects",
+  "act": 2,
+  "title": "Precision Objects",
+  "buffer": [
+    "later means now, not yet means ready, never means finally",
+    "<em>later</em> is written above every line you keep",
+    "she still answers \"not yet\" (if that is alright)",
+    "you open it with sorry sorry and close it the same way",
+    "at the end of it you never set it down",
+    "the last door opens on () and waits for the last word"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "entities": [
+    {
+      "id": "exit",
+      "kind": "goal",
+      "at": {
+        "line": 5,
+        "col": 23
+      },
+      "glyph": "X",
+      "label": "the bracket that waited"
+    }
+  ],
+  "allowedKeys": [
+    "hjkl",
+    "wbe",
+    "0",
+    "G",
+    "f",
+    "cdyp",
+    "ia",
+    "t\"(",
+    "%",
+    "u",
+    "<C-r>",
+    "now",
+    "ready",
+    "finally"
+  ],
+  "teachesKeys": [
+    "iw",
+    "aw",
+    "i\"",
+    "a(",
+    "it",
+    "%"
+  ],
+  "par": 44,
+  "solution": "jcitnow<Esc>jci\"ready<Esc>da(jdawjciwfinally<Esc>yiwjwp%",
+  "win": [
+    {
+      "kind": "cursor-on",
+      "entity": "exit"
+    },
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "later means now, not yet means ready, never means finally",
+        "<em>now</em> is written above every line you keep",
+        "she still answers \"ready\" ",
+        "you open it with sorry and close it the same way",
+        "at the end of it you finally set it down",
+        "the last door opens on (finally) and waits for the last word"
+      ]
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 120
+    }
+  ],
+  "beats": [
+    {
+      "id": "one-is-enough",
+      "text": "You kept one of them. One was always enough to mean it.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "later means now, not yet means ready, never means finally",
+          "<em>now</em> is written above every line you keep",
+          "she still answers \"ready\" ",
+          "you open it with sorry and close it the same way",
+          "at the end of it you never set it down",
+          "the last door opens on () and waits for the last word"
+        ]
+      }
+    },
+    {
+      "id": "hole-that-remembers",
+      "text": "The brackets held the space the whole way here. You arrived carrying the word that fits it.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "later means now, not yet means ready, never means finally",
+          "<em>now</em> is written above every line you keep",
+          "she still answers \"ready\" ",
+          "you open it with sorry and close it the same way",
+          "at the end of it you finally set it down",
+          "the last door opens on (finally) and waits for the last word"
+        ]
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# HANDOFF — M0 through **M5 complete** (2026-09-06); **M6 Waves A–B done** (2026-09-25)
+# HANDOFF — M0 through **M5 complete** (2026-09-06); **M6 Waves A–D done** (2026-09-26)
 
 Read this first when continuing work. The plan of record is `MergedPlan.md`;
 the tracking doc is `docs/CHECKLIST.md`; the harness gospel is
@@ -54,14 +54,28 @@ pnpm goldens:generate && pnpm test && pnpm typecheck && pnpm goldens:verify
 pnpm test:e2e
 ```
 
-  **Current as of M6 Wave B (2026-09-25): 1200 goldens and 1855 tests.** Wave A
-  added 41 goldens and 15 `semantics.test.ts` cases for counted `u`/`<C-r>`,
-  `aw` across an empty line, counted `ip`/`ap`, and `ZZ`/`ZQ`, and all 1159
-  earlier goldens stayed byte-identical. Wave B added 70 tests and no goldens:
-  the `command-used` condition, hints that replay hidden state, the clean-run
-  exemption and the spaced-repetition check. `pnpm validate:stages` now runs a
-  fourth check. `docs/CHECKLIST.md`'s M6 Wave A and Wave B blocks have the
-  record. The history below stops at M5.
+  **Current as of M6 Wave D (2026-09-26): 1200 goldens, 1895 tests, and 10
+  stage files valid.** Wave A added 41 goldens and 15 `semantics.test.ts`
+  cases for counted `u`/`<C-r>`, `aw` across an empty line, counted `ip`/`ap`,
+  and `ZZ`/`ZQ`, and all 1159 earlier goldens stayed byte-identical. Wave B
+  added 70 tests and no goldens: the `command-used` condition, hints that
+  replay hidden state, the clean-run exemption and the spaced-repetition
+  check. `pnpm validate:stages` now runs a fourth check. Wave C authored Act
+  II's four remaining stages (First Blood, Change & Build, Inventory,
+  Precision Objects — campaign then eight stages, all five of Act II ship) and
+  added 16 tests, picked up entirely by the dynamic per-stage sweeps with no
+  new test file. Wave D authored Act III's two stages (The Echo, Automation —
+  campaign now **ten** stages; Acts I–III's ten curriculum stages all ship, four
+  of the fourteen remain for Acts IV–VI), plus its own one code change (a beat's trigger gains the all-of shape
+  `win` already had, for "the undo boss": **1871 → 1882** tests for that change
+  alone), then **1882 → 1895** for the content: the Wave D unit test
+  (`docs/M6-PLAN.md`'s own done-line, +5) plus the dynamic per-stage sweeps
+  picking up two new stage files (+8). Goldens are unchanged through both Waves
+  C and D (nothing under `packages/vim-core/` or `tools/goldens/` moved either
+  wave) and `pnpm test:e2e` stays 8/8 throughout. Both Act III stages were also
+  played in the real app, with hints read at every step boundary, and the
+  editor authored an all-of trigger round-trip. `docs/CHECKLIST.md`'s M6 Wave A
+  through D blocks have the full record. The history below stops at M5.
 
   **1159 goldens, isolation verified** (every case re-run in its own Vim process
   and diffed). Nothing is mid-flight. The count has moved once since M0's 1153,
@@ -510,6 +524,16 @@ the divergences a stage must avoid.
   common. Run sequentially, or in separate worktrees (each has its own
   `.work/`), and seed 1 reproduces id for id.
 
+- **`gen.vim`'s `Setup()` leaks an open `q` recording across batched cases**
+  (found at M6 Wave D, authoring Automation). It resets registers, marks and
+  jumps but never stops a recording, so a case that ends mid-recording poisons
+  the NEXT case's register in the same batch. Committed goldens are safe —
+  `goldens:verify` re-runs every case in its own Vim process — but any batched
+  caller (fuzz, triage, an ad-hoc route checker) can report a garbage mismatch
+  that traces to the previous case, not the one that failed. Filed as a
+  separate task, not fixed this wave; Wave D's own scratch route checker
+  worked around it by running one Vim process per prefix instead of batching.
+
 - `gen.vim` wraps **each group in its own `try`** — E353 raises a catchable
   exception out of `feedkeys`, and one `try` around the whole loop abandoned
   every remaining group.
@@ -652,8 +676,8 @@ the editor, stages 2–3 with Act I's curriculum row closed, and the first
 `startling` beat in Act I with the E2E test that proves Gentle Mode suppresses
 it. Every wave's per-item record is in `docs/CHECKLIST.md`. **M6 (Acts II–VI) is
 the next milestone; its plan is `docs/M6-PLAN.md` (2026-09-25). Waves A (the
-`vim-core` debts) and B (the game-layer debts) are done; Wave C (Act II) is
-next.**
+`vim-core` debts), B (the game-layer debts), C (Act II, all five stages) and D
+(Act III, both stages) are done; Wave E (Acts IV and V) is next.**
 
 **What Wave B leaves for the content waves.** Each of these is invisible from
 the code until a stage trips on it:
@@ -684,6 +708,26 @@ the code until a stage trips on it:
 - **`docs/M6-PLAN.md` was untracked while Waves A and B ran**, so no worktree
   could read it. Every agent read it from the main checkout. Commit it with the
   waves.
+
+**What M6 Wave D leaves for Acts IV–VI: a beat's trigger can be an all-of
+array, not only one condition.** Authoring "the undo boss" needed a beat to
+say "reached the final buffer, AND reached it by redo" — a fact no single
+condition kind can state, since `command-used` alone is true on the FIRST
+matching command anywhere, including one played long before the buffer
+settles. `schema.ts`'s `beatTriggerSchema` is
+`z.union([conditionSchema, z.array(conditionSchema).min(2)])` — `min(2)`
+because a one-element array is never the canonical form, so there is exactly
+one spelling of "this beat needs one condition" (write it bare). Read a
+beat's conditions with `beatConditions(beat)`, never `beat.on` directly, and
+evaluate them with `rules.ts`'s `allConditionsHold` (the same function `win`
+uses) rather than a second `.every(evalCondition)`. The editor authors this
+through `draft.ts`'s `triggerConditions`/`triggerFromConditions` and
+`conditions-panel.tsx`'s `ConditionList`, the same widget `win` already used —
+no new UI concept, just the same one applied to one more field. A stage
+whose beat needs "this tick, AND the win state" is the shape to watch for:
+if a beat's condition is also true well before the moment the beat is meant
+to mark, it needs a second condition pinning it to the state that tick
+actually produces, not a rewrite of the first condition.
 
 **What Wave D shipped, and the one fact it found that no plan predicted.**
 `act1-word-power` carries `still-moving` — `"You have stopped noticing it move.

@@ -226,6 +226,43 @@ describe('references', () => {
   });
 });
 
+describe("a beat's trigger — an ALL-OF array (M6 Wave D)", () => {
+  it('parses two or more conditions as an all-of trigger', () => {
+    const patch = {
+      beats: [
+        {
+          id: 'b',
+          text: 'x',
+          startling: false,
+          on: [{ kind: 'buffer-equals', lines: ['alpha beta', 'gamma'] }, { kind: 'cursor-on', entity: 'goal' }],
+        },
+      ],
+    };
+    expect(safeParseStage(withBase(patch)).success).toBe(true);
+  });
+
+  it('rejects a one-element array — the canonical form is the bare condition, not a wrapped one', () => {
+    const patch = { beats: [{ id: 'b', text: 'x', startling: false, on: [{ kind: 'cursor-on', entity: 'goal' }] }] };
+    rejects(withBase(patch), /^beats\.0\.on: an all-of trigger needs at least two conditions/);
+  });
+
+  it('reports a bad entity id inside an array trigger at ITS OWN path, not the whole trigger\'s', () => {
+    const patch = {
+      beats: [
+        {
+          id: 'b',
+          text: 'x',
+          startling: false,
+          on: [{ kind: 'cursor-on', entity: 'goal' }, { kind: 'cursor-on', entity: 'nope' }],
+        },
+      ],
+    };
+    // The FIRST condition names a real entity — only the second is bad, and the
+    // path says so (`.on.1`, not `.on.0` or the bare `.on` a scalar trigger uses).
+    rejects(withBase(patch), /^beats\.0\.on\.1\.entity: no entity with id "nope"/);
+  });
+});
+
 describe('comfort', () => {
   it('requires every beat to declare whether it is startling', () => {
     // A default of `false` is the dangerous direction: an author who forgets

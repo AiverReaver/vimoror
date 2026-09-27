@@ -85,6 +85,16 @@ export function evalCondition(c: Condition, ctx: RuleContext): boolean {
 }
 
 /**
+ * ALL of `conditions` hold in `ctx`. `win` is the original caller; M6 Wave D's
+ * beat trigger (`session.ts`'s `#tick`, over `schema.ts`'s `beatConditions`)
+ * reuses it rather than repeating the same `.every(evalCondition)` a second
+ * place, so "what does all-of mean" stays answered once.
+ */
+export function allConditionsHold(conditions: readonly Condition[], ctx: RuleContext): boolean {
+  return conditions.every((c) => evalCondition(c, ctx));
+}
+
+/**
  * `lose` is taken as its own readonly list rather than off the stage, because
  * it is not always the stage's: `difficulty.ts` hands the session a FILTERED
  * one (an unenforced keystroke budget is simply absent), which is how a
@@ -96,6 +106,6 @@ export function evaluate(
 ): Outcome {
   const fired = stage.lose.find((c) => evalCondition(c, ctx));
   if (fired !== undefined) return { status: 'lost', by: fired };
-  if (stage.win.every((c) => evalCondition(c, ctx))) return { status: 'won' };
+  if (allConditionsHold(stage.win, ctx)) return { status: 'won' };
   return { status: 'playing' };
 }

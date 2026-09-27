@@ -481,3 +481,29 @@ export function blankBeat(taken: readonly string[], entity?: string): DraftBeat 
     on: blankCondition('cursor-on', entity),
   };
 }
+
+/**
+ * A beat's trigger, normalized to a list for the panel to edit — the
+ * scalar/array duality (`schema.ts`'s `beatTriggerSchema`) collapses to one
+ * shape here and re-splits on write (`triggerFromConditions`), the same
+ * `listOf`-style trick the rest of this file uses for a field a hand-edited
+ * file could hold in any shape. `on` is a required field, so `undefined` is
+ * only reachable through a hand-edited file, same door `listOf` guards.
+ */
+export function triggerConditions(on: unknown): DraftCondition[] {
+  if (on === undefined) return [];
+  return Array.isArray(on) ? [...(on as DraftCondition[])] : [on as DraftCondition];
+}
+
+/**
+ * The inverse, and the canonical-form rule applied on write: one condition is
+ * never wrapped in a one-element array (`schema.ts`'s `beatTriggerSchema`
+ * comment — the editor's whole cost for that canonical form is this one
+ * branch). Zero conditions writes the empty array through unchanged, which the
+ * schema catches with its own `min(2)` message (the same one shown for a
+ * one-element array) — the same quality of error `win`'s `min(1)` gives an
+ * author who empties it down to nothing, not a generic "Invalid input".
+ */
+export function triggerFromConditions(conditions: readonly DraftCondition[]): DraftBeat['on'] {
+  return conditions.length === 1 ? conditions[0]! : [...conditions];
+}

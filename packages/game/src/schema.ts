@@ -160,8 +160,12 @@ const entitySchema = z
 /**
  * Win, lose and a story beat's trigger all speak the same language. The plan
  * lists "triggers" and "story beats" as separate overlay items; they collapse
- * here because a trigger with no beat attached has nothing to do, and a beat
- * needs exactly one condition to fire on. One union, evaluated by `rules.ts`.
+ * here because a trigger with no beat attached has nothing to do. One union,
+ * evaluated by `rules.ts`.
+ *
+ * (M6 Wave D: a beat's trigger is this union OR an all-of array of it — see
+ * `beatTriggerSchema` below, next to `beatSchema`. `win` and `lose` stay plain
+ * arrays of this union; only a single beat's own `on` gained the second shape.)
  *
  * Positional conditions name an ENTITY rather than carrying coordinates, which
  * kills a whole bug class: a goal the player must reach has to be drawn
@@ -230,6 +234,28 @@ const conditionSchema = z.discriminatedUnion('kind', [
 // Story beats
 // ---------------------------------------------------------------------------
 
+/**
+ * A beat's trigger: ONE condition, or an ALL-OF list of two or more — the same
+ * "every condition holds on the same tick" rule `win` already has (`rules.ts`'s
+ * `evaluate`), extended to a single beat. M6 Wave D's own motivating case: "the
+ * undo boss" must fire on "reached FINAL, and reached it by redo", which a lone
+ * `command-used '<C-r>$'` cannot say — it also matches an exploratory redo long
+ * before the buffer is final, and a beat fires (and is spent) at most once.
+ *
+ * **Canonical form: a one-element array is never written.** `min(2)` rather
+ * than `min(1)`, so there is exactly one notation for "this beat needs one
+ * thing" (the bare condition) and `conditionsOf`/`beatConditions` never have to
+ * reconcile two spellings of the same trigger. The editor pays for this with
+ * one function (`draft.ts`'s `triggerFromConditions`) rather than a config
+ * knob, which is the trade that keeps it cheap.
+ */
+const beatTriggerSchema = z.union([
+  conditionSchema,
+  z
+    .array(conditionSchema)
+    .min(2, 'an all-of trigger needs at least two conditions — write one condition directly instead of a one-element array'),
+]);
+
 const beatSchema = z
   .object({
     id: z.string().min(1),
@@ -244,7 +270,7 @@ const beatSchema = z
      * silent default belongs.
      */
     startling: z.boolean(),
-    on: conditionSchema,
+    on: beatTriggerSchema,
   })
   .strict();
 
@@ -365,11 +391,28 @@ function isRestingCursor(buffer: readonly string[], pos: Pos): boolean {
   return line !== undefined && pos.col <= Math.max(0, line.length - 1);
 }
 
+/**
+ * Every condition of a beat's trigger, in authored order — a scalar `on`
+ * yields the one condition. Shared by `conditionsOf` (below) and `session.ts`,
+ * so "what does this beat's trigger actually contain" is answered once.
+ */
+export function beatConditions(beat: Pick<Beat, 'on'>): readonly Condition[] {
+  return Array.isArray(beat.on) ? beat.on : [beat.on];
+}
+
 function conditionsOf(stage: StageShape) {
   return [
     ...stage.win.map((c, i) => ({ c, path: ['win', i] as (string | number)[] })),
     ...stage.lose.map((c, i) => ({ c, path: ['lose', i] as (string | number)[] })),
-    ...stage.beats.map((b, i) => ({ c: b.on, path: ['beats', i, 'on'] as (string | number)[] })),
+    // An array trigger's conditions get their own index (`beats.i.on.j`), so an
+    // entity-reference issue on the second condition of an all-of beat points at
+    // IT, not at the first — a scalar trigger keeps the old `beats.i.on` path.
+    ...stage.beats.flatMap((b, i) =>
+      beatConditions(b).map((c, j) => ({
+        c,
+        path: (Array.isArray(b.on) ? ['beats', i, 'on', j] : ['beats', i, 'on']) as (string | number)[],
+      })),
+    ),
   ];
 }
 

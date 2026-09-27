@@ -411,6 +411,77 @@ describe('command-used', () => {
     });
   });
 
+  describe('act3-echo, SHIPPED: the undo boss is unwinnable without <C-r> (M6 Wave D done-line)', () => {
+    /**
+     * Loaded from `content/stages/act3-echo.json` itself — not a fixture — so
+     * a mutation of the SHIPPED file, not a copy of its shape, is what proves
+     * these assertions load-bearing (see the mutation notes in `docs/CHECKLIST.md`'s
+     * Wave D block). `win` is `[buffer-equals FINAL, command-used '^<C-r>$']`,
+     * so retyping the same four lines reaches FINAL without ever satisfying the
+     * second clause.
+     */
+    const echo = () => loadStage('act3-echo.json');
+    const RETYPE = 'cwthe<Esc>j0cwthe<Esc>j0cwthe<Esc>j0cwthe<Esc>'; // 30 keys, no `.`, no `u`/`<C-r>` anywhere
+
+    it('the shipped solution wins at par, and the named beat fires on its own final keystroke (the redo)', () => {
+      const session = new GameSession(echo());
+      const events = session.feedKeys(echo().solution);
+      expect(session.outcome).toEqual({ status: 'won' });
+      expect(session.keystrokes).toBe(echo().par);
+      // The beat is spent on the LAST tick, the redo — not on any earlier one.
+      const fired = ofType(events, 'BeatFired').map((e) => e.beat.id);
+      expect(fired.at(-1)).toBe('the-undo-boss');
+      const ticks = ofType(events, 'Tick');
+      expect(ticks.at(-1)?.command.keys).toBe('<C-r>');
+    });
+
+    it('retyping every line — reaching FINAL with no redo anywhere in the route — does NOT win', () => {
+      const session = new GameSession(echo());
+      const events = session.feedKeys(RETYPE);
+      expect(session.engine.lines).toEqual(echo().win.find((c) => c.kind === 'buffer-equals')?.lines);
+      expect(session.outcome).toEqual({ status: 'playing' });
+      expect(ofType(events, 'BeatFired').map((e) => e.beat.id)).toEqual(['already-underway', 'four-times']);
+    });
+
+    it('a <C-r> after the retype fails (nothing to redo) and still does not win — u<C-r> from there recovers the win', () => {
+      const session = new GameSession(echo());
+      session.feedKeys(RETYPE); // FINAL, but reached by retyping — not won
+      const failed = session.feed('<C-r>');
+      expect(ofType(failed, 'CommandRefused').map((e) => e.reason)).toContain('nothing-to-redo');
+      expect(session.outcome).toEqual({ status: 'playing' });
+      session.feed('u'); // undoes the last retype (line 3), back to PRE
+      const events = session.feed('<C-r>'); // redoes it — FINAL, reached by <C-r> this time
+      expect(session.outcome).toEqual({ status: 'won' });
+      expect(ofType(events, 'BeatFired').map((e) => e.beat.id)).toEqual(['the-undo-boss']);
+    });
+
+    it('`.` after `u` reaches FINAL by repeat, not by redo, and does not win — the eventual redo does', () => {
+      const session = new GameSession(echo());
+      session.feedKeys('cwthe<Esc>j0.j0.j0.u'); // 16 keys: the canonical route, minus its final <C-r>
+      expect(session.outcome).toEqual({ status: 'playing' }); // undone back to PRE
+      const dotEvents = session.feed('.'); // repeats the fix at the cursor `u` left — FINAL again, via `.`
+      expect(session.engine.lines).toEqual(echo().win.find((c) => c.kind === 'buffer-equals')?.lines);
+      expect(session.outcome).toEqual({ status: 'playing' });
+      expect(ofType(dotEvents, 'BeatFired')).toHaveLength(0);
+      session.feed('u'); // undo the `.`'s own edit, back to PRE again
+      const redoEvents = session.feed('<C-r>'); // and THIS redo wins it
+      expect(session.outcome).toEqual({ status: 'won' });
+      expect(ofType(redoEvents, 'BeatFired').map((e) => e.beat.id)).toEqual(['the-undo-boss']);
+    });
+
+    it('an exploratory u<C-r> right after the FIRST fix neither wins nor fires the-undo-boss — the real winning redo, later, does', () => {
+      const session = new GameSession(echo());
+      session.feedKeys('cwthe<Esc>'); // one line fixed, three still typo'd — not FINAL
+      session.feed('u');
+      const explore = session.feed('<C-r>'); // a working redo, but the buffer is not FINAL yet
+      expect(session.outcome).toEqual({ status: 'playing' });
+      expect(ofType(explore, 'BeatFired')).toHaveLength(0); // command-used held; buffer-equals did not — all-of did not
+      const rest = session.feedKeys('j0.j0.j0.u<C-r>'); // finishes the route for real
+      expect(session.outcome).toEqual({ status: 'won' });
+      expect(ofType(rest, 'BeatFired').map((e) => e.beat.id)).toContain('the-undo-boss');
+    });
+  });
+
   it('a beat fires exactly once, on the matching tick, and not on a failed match', () => {
     const stage = parseStage({
       id: 'beat-probe',
@@ -558,6 +629,59 @@ describe('command-used', () => {
       session.feedKeys('yyp');
       expect(session.outcome, keys).toEqual({ status: 'won' });
     }
+  });
+
+  describe("an all-of BEAT trigger (M6 Wave D) — the undo boss's own shape", () => {
+    /**
+     * The motivating case, played out on a BEAT rather than `win`: "reached
+     * FINAL, and reached it by redo." Two edits (`xx`: 'ab' -> 'b' -> ''), two
+     * undos back to spawn, then two SEPARATE redos — the first lands on 'b'
+     * (a working `<C-r>`, but not yet the final buffer), the second on ''
+     * (both hold at once). A single-condition `command-used '<C-r>$'` beat
+     * would fire on the FIRST redo and be spent before the real win; this one
+     * must not.
+     *
+     * `win` is deliberately unwinnable (`docs/M6-PLAN.md`'s own idiom, also
+     * used above for the macro-beat probe), so the beat's own firing is the
+     * only thing this test is about.
+     */
+    const beatProbe = (): Stage =>
+      parseStage({
+        id: 'all-of-beat-probe',
+        act: 3,
+        title: 'All-Of Beat Probe',
+        buffer: ['ab'],
+        par: 10,
+        solution: 'xxuu<C-r><C-r>',
+        win: [{ kind: 'buffer-equals', lines: ['definitely-not-the-buffer'] }],
+        beats: [
+          {
+            id: 'the-undo-boss',
+            text: 'It came all the way back, on purpose.',
+            startling: false,
+            on: [{ kind: 'buffer-equals', lines: [''] }, { kind: 'command-used', pattern: '<C-r>$' }],
+          },
+        ],
+      });
+
+    it('an exploratory redo before the buffer is final does NOT fire it, and does not spend it', () => {
+      const session = new GameSession(beatProbe());
+      session.feedKeys('xxuu'); // back to spawn, 'ab'
+      const firstRedo = session.feed('<C-r>'); // -> 'b': command-used holds, buffer-equals does not
+      expect(session.engine.lines).toEqual(['b']);
+      expect(ofType(firstRedo, 'BeatFired')).toHaveLength(0);
+
+      const secondRedo = session.feed('<C-r>'); // -> '': BOTH hold now
+      expect(session.engine.lines).toEqual(['']);
+      expect(ofType(secondRedo, 'BeatFired').map((e) => e.beat.id)).toEqual(['the-undo-boss']);
+    });
+
+    it('retyping to empty, with no redo anywhere in the route, never fires it', () => {
+      const session = new GameSession(beatProbe());
+      const events = session.feedKeys('xx'); // buffer-equals holds; command-used never does
+      expect(session.engine.lines).toEqual(['']);
+      expect(ofType(events, 'BeatFired')).toHaveLength(0);
+    });
   });
 });
 

@@ -1,0 +1,135 @@
+{
+  "id": "act3-echo",
+  "act": 3,
+  "title": "The Echo",
+  "buffer": [
+    "teh door is locked you checked it already",
+    "teh door is locked you checked it twice",
+    "teh door is locked you checked it again",
+    "teh door is locked and still you check",
+    "the room lets you look back once at how it used to read",
+    "the fix only stays once you choose the fix again after that"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "allowedKeys": [
+    "cw",
+    "j",
+    "k",
+    "0",
+    ".",
+    "u",
+    "<C-r>",
+    "the"
+  ],
+  "teachesKeys": [
+    ".",
+    "u",
+    "<C-r>"
+  ],
+  "par": 17,
+  "solution": "cwthe<Esc>j0.j0.j0.u<C-r>",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "the door is locked you checked it already",
+        "the door is locked you checked it twice",
+        "the door is locked you checked it again",
+        "the door is locked and still you check",
+        "the room lets you look back once at how it used to read",
+        "the fix only stays once you choose the fix again after that"
+      ]
+    },
+    {
+      "kind": "command-used",
+      "pattern": "^<C-r>$"
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 50
+    }
+  ],
+  "beats": [
+    {
+      "id": "already-underway",
+      "text": "You did not decide to fix that one. Your hand already knew how.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "the door is locked you checked it already",
+          "teh door is locked you checked it twice",
+          "teh door is locked you checked it again",
+          "teh door is locked and still you check",
+          "the room lets you look back once at how it used to read",
+          "the fix only stays once you choose the fix again after that"
+        ]
+      }
+    },
+    {
+      "id": "four-times",
+      "text": "Four times now, and each one still felt like the first.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "the door is locked you checked it already",
+          "the door is locked you checked it twice",
+          "the door is locked you checked it again",
+          "the door is locked and still you check",
+          "the room lets you look back once at how it used to read",
+          "the fix only stays once you choose the fix again after that"
+        ]
+      }
+    },
+    {
+      "id": "look-back",
+      "text": "The old line is back, exactly as it was. It looks smaller than you remembered.",
+      "startling": false,
+      "on": [
+        {
+          "kind": "buffer-equals",
+          "lines": [
+            "the door is locked you checked it already",
+            "the door is locked you checked it twice",
+            "the door is locked you checked it again",
+            "teh door is locked and still you check",
+            "the room lets you look back once at how it used to read",
+            "the fix only stays once you choose the fix again after that"
+          ]
+        },
+        {
+          "kind": "command-used",
+          "pattern": "^u$"
+        }
+      ]
+    },
+    {
+      "id": "the-undo-boss",
+      "text": "The checking was never trying to keep you here. It only wanted one more look. It walks beside you now, instead of standing in the doorway.",
+      "startling": false,
+      "on": [
+        {
+          "kind": "buffer-equals",
+          "lines": [
+            "the door is locked you checked it already",
+            "the door is locked you checked it twice",
+            "the door is locked you checked it again",
+            "the door is locked and still you check",
+            "the room lets you look back once at how it used to read",
+            "the fix only stays once you choose the fix again after that"
+          ]
+        },
+        {
+          "kind": "command-used",
+          "pattern": "^<C-r>$"
+        }
+      ]
+    }
+  ]
+}

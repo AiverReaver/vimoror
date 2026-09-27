@@ -1,0 +1,75 @@
+{
+  "id": "act2-inventory",
+  "act": 2,
+  "title": "Inventory",
+  "buffer": [
+    "the last thing you almost forgot",
+    "something you were glad to put down",
+    "the first thing you almost forgot",
+    "the room keeps only one memory at a time unless you name it",
+    "below this line they belong in order, first then last"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "allowedKeys": [
+    "\"a",
+    "ypP",
+    "j"
+  ],
+  "teachesKeys": [
+    "ypP",
+    "\"a"
+  ],
+  "par": 14,
+  "solution": "\"ayyjjyyjj\"apP",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "the last thing you almost forgot",
+        "something you were glad to put down",
+        "the first thing you almost forgot",
+        "the room keeps only one memory at a time unless you name it",
+        "below this line they belong in order, first then last",
+        "the first thing you almost forgot",
+        "the last thing you almost forgot"
+      ]
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 35
+    }
+  ],
+  "beats": [
+    {
+      "id": "named-before-moving-on",
+      "text": "You gave this one a name before you moved on. The room does not lose track of what you have named.",
+      "startling": false,
+      "on": {
+        "kind": "command-used",
+        "pattern": "^\"[a-z]yy$"
+      }
+    },
+    {
+      "id": "two-copies",
+      "text": "Two copies, side by side now. Only one of them would have survived being overwritten.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "the last thing you almost forgot",
+          "something you were glad to put down",
+          "the first thing you almost forgot",
+          "the room keeps only one memory at a time unless you name it",
+          "below this line they belong in order, first then last",
+          "the first thing you almost forgot",
+          "the last thing you almost forgot"
+        ]
+      }
+    }
+  ]
+}

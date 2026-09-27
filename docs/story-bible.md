@@ -51,7 +51,10 @@ The entire authorable prose surface is `content/stages/*.json`:
 There is **no `content/story/` directory**, despite the tree in
 `MergedPlan.md:120`. A beat is a `{ id, text, startling, on }` record inside the
 stage that fires it, because the trigger is a condition and conditions live in
-the stage. Don't create one.
+the stage. Don't create one. **[M6 Wave D correction: `on` is one condition OR
+an all-of array of two or more — "the undo boss" needed to say "this redo, and
+the buffer is final," which no single condition kind can. See
+`docs/CHECKLIST.md`'s Wave D block.]**
 
 ## Voice, as it already ships
 
@@ -78,16 +81,20 @@ stages and the rejection lines already do.
 
 Plan B numbered its beats off its own curriculum and only beat 1 aligned, so
 beats are keyed to an act and a skill here and `docs/curriculum.md` owns the
-stage table. Seven named beats; **one is authored** — "hello, world", at M5
-Wave B. The four that already shipped (two in `act1-word-power`, two in
-`act2-grammar-awakens`) are unnamed atmosphere, not these.
+stage table. Seven named beats; **four are authored** — "hello, world" at M5
+Wave B, "the word that isn't wrong" at M6 Wave C, and "the undo boss" and "the
+macro that isn't yours" at M6 Wave D. The sixteen that have shipped alongside
+them (three in `act1-word-power`, two in `act2-grammar-awakens`, two in
+`act2-first-blood`, one in `act2-change-and-build`, two in `act2-inventory`,
+two in `act2-precision-objects`, three in `act3-echo`, one in
+`act3-automation`) are unnamed atmosphere, not these.
 
 | Beat | Act, skill | Theme | Premise |
 |---|---|---|---|
 | **"hello, world"** ✅ | I, `i` | procrastination | an empty file in darkness; idle too long and the placeholder retypes itself into something anxious. Pressing `i` reveals the level was always there, just unlit — insert mode as the light switch |
-| **"the word that isn't wrong"** | II, `c` | perfectionism | the exit is only reachable by leaving several "wrong" words untouched; the level is *unsolvable* if you try to perfect everything |
-| **"the undo boss"** | III, `u`/`C-r` | rumination | every `u` shows a glimpse of the version where the bad thing didn't happen, then snaps back. You win by pressing `C-r` deliberately — choosing acceptance. The boss shrinks into a companion |
-| **"the macro that isn't yours"** | III, `q`/`@` | habits | a macro you recorded earlier runs loose, "helpfully" repeating a harmful edit. You fix it by reading the register and re-recording over it: habits are edited, not fought |
+| **"the word that isn't wrong"** ✅ | II, `c` | perfectionism | the exit is only reachable by leaving several "wrong" words untouched; the level is *unsolvable* if you try to perfect everything |
+| **"the undo boss"** ✅ | III, `u`/`C-r` | rumination | every `u` shows a glimpse of the version where the bad thing didn't happen, then snaps back. You win by pressing `C-r` deliberately — choosing acceptance. The boss shrinks into a companion |
+| **"the macro that isn't yours"** ✅ | III, `q`/`@` | habits | a macro you recorded earlier runs loose, "helpfully" repeating a harmful edit. You fix it by reading the register and re-recording over it: habits are edited, not fought |
 | **"someone else's handwriting"** | IV, `/` | impostor syndrome | you hunt for evidence of your inadequacy in others' pristine buffers and find they share your flaws. The exit unlocks when you search your *own* buffer and find something worth keeping |
 | **"rewriting the sentence"** | V, `:s` | the self-narrative | substitutions revert the instant you look away — until you realise *you* are reverting them. Resolved with the `/c` confirm flag, instance by instance; blunt `:%s/` global positivity is explicitly rejected as false |
 | **"the file, saved"** | VI, `:w` | acceptance | a final boss is telegraphed and never comes; the only tension is your own hesitation to let the file be what it is. The file stays editable after the credits |
@@ -104,6 +111,71 @@ about the player's past rather than shown: *The room was here the whole time,
 unlit. You have walked past this file for weeks and called that thinking.* The
 beat names no key and no mode, per the voice rules; the lighting metaphor lives
 in "unlit" and nowhere else.
+
+**What "the word that isn't wrong" became, and what it had to give up.**
+Authored on `act2-change-and-build` as the beat id `the-word-that-isnt-wrong`,
+`startling: false`, triggered by `command-used { pattern: "^\d*[cC]" }` — so it
+fires on the tick the player's first change-family command resolves, which is
+the closest a beat can get to "on the choice to rewrite something" rather than
+on any one word. The premise's "unsolvable if you try to perfect everything"
+half is not narrated — no condition can say "you left this one alone" in the
+moment, only that the FINAL buffer matches a target — but it is *enforced*
+rather than approximated: the voice words `gonna` and `kinda` sit inside the
+`buffer-equals` win, so a player who "fixes" either one cannot win until they
+undo it, which is the mechanic being the meaning rather than the prose
+explaining it. What could not be authored is a beat that fires at the
+moment of temptation, on a specific word; what shipped instead fires once, on
+the first sign the player has started rewriting at all: *You could change
+every word in this room. Some of them were never wrong, only yours.* The rule
+line the buffer states to itself — `"fix only what slipped and keep what i
+meant"` — carries the legibility the beat declines to (convention 13,
+`docs/curriculum.md`), since a beat that named the rule would be instructing,
+not story.
+
+**What "the undo boss" became, and what it had to give up.** Authored on
+`act3-echo` as the beat id `the-undo-boss`, `startling: false`, triggered by an
+ALL-OF `[buffer-equals FINAL, command-used "^<C-r>$"]` — the first beat this
+game ships that a single condition genuinely cannot state, because "reached the
+final buffer" and "reached it by redo" are two separate facts and a beat fires
+(and is spent) at most once. Without the all-of trigger, the beat fired on the
+FIRST successful redo anywhere — an exploratory `u<C-r>` played long before the
+buffer settles — and the real, deliberate redo at the end of the route then
+carried no beat at all; that finding (round 1, independently, by all three of
+this stage's verifier lenses) is what won the schema its one M6 Wave D code
+change. The premise's "every `u` shows a glimpse of the version where the bad
+thing didn't happen" is not narrated by the beat itself — no condition can say
+what a glimpse LOOKS like, only that a buffer matches — but the room states its
+own rule in plain text instead, on its last two lines: *"the room lets you look
+back once at how it used to read"* and *"the fix only stays once you choose the
+fix again after that"*.
+The unnamed `look-back` beat fires on exactly the tick that first sentence
+describes (`[PRE, command-used "^u$"]`, PRE being FINAL with one line back to
+its typo), so the mechanic states the meaning without the named beat having to.
+What could not be authored is the glimpse itself, as an image separate from the
+buffer state — *the version where the bad thing didn't happen* is not a
+buffer `vim-core` can hold two of at once — and the escalation ceiling calls
+this out by name as M7's director work (undo history containing edits the
+player didn't make). What shipped instead: *"The checking was never trying to
+keep you here. It only wanted one more look. It walks beside you now, instead
+of standing in the doorway."* — the companion the premise promises, arrived at
+through the player's own redo rather than shown to them.
+
+**What "the macro that isn't yours" became, and what it had to give up.**
+Authored on `act3-automation` as the beat id `the-macro-that-isnt-yours`,
+`startling: false`, triggered by `command-used "^\d*@[a-z@]$"` — so it fires on
+the macro's first RUN, not its recording, which is the closest a beat can get
+to "a habit you already taught yourself now just runs." The premise's
+"'helpfully' repeating a harmful edit" and "you fix it by reading the register
+and re-recording over it" are both explicitly NOT authored, per
+`docs/M6-PLAN.md`'s Wave D bullet: this ships **the restrained version**, with no pre-seeded register for the macro to inherit and
+nothing for the player to read or re-record — the harm the premise describes is
+M7's director work (a register the player didn't write), same ceiling as the
+undo boss's glimpse. What the mechanic still carries without it: the player
+records the macro themselves, on their own first line's chore, and then
+watches it run four more times unattended — "you already taught it what to do"
+is true of the player's own hands, not of an inherited habit. What shipped:
+*"It does not ask you again. You already taught it what to do, and now it just
+does it."*
 
 Act meanings, for the register a stage should be written in: **I** learning to
 move at all, something moves only when you do · **II** what you delete leaves a
@@ -132,9 +204,12 @@ ceiling that binds a beat.** Each one is an engine or renderer feature that does
 not exist: a buffer that edits itself needs the director, a late status line
 needs the runner, glyph decay needs the renderer, and a dead `Esc` contradicts
 `ALWAYS_ALLOWED`. **A beat is text with a trigger.** Authoring one means
-choosing a condition that already exists (`cursor-on`, `buffer-equals`,
-`keystrokes-over`, `threat-reaches-cursor`) and writing two sentences. Anything
-that needs more is a later milestone, not a beat.
+choosing one or more conditions that already exist (`cursor-on`,
+`buffer-equals`, `keystrokes-over`, `threat-reaches-cursor`, `command-used`)
+and writing two sentences. **[M6 Wave D correction: "choosing A condition"
+was true only until "the undo boss" needed two of them to hold on the same
+tick — see `docs/CHECKLIST.md`'s Wave D block.]** Anything that needs more is a
+later milestone, not a beat.
 
 ## `startling`, and the Gentle Mode contract
 

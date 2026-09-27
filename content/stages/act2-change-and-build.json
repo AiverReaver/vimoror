@@ -1,0 +1,88 @@
+{
+  "id": "act2-change-and-build",
+  "act": 2,
+  "title": "Change & Build",
+  "buffer": [
+    "fix only what slipped and keep what i meant",
+    "ear you, i am gonna say this plainly the first tiem",
+    "count the days again six seven eight nine nine",
+    "the week goes monday tuesday tuesday thursday",
+    "it is kinda easier tjan saying nothing",
+    "and i hope you can forgve the las"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 27
+  },
+  "allowedKeys": [
+    "cC",
+    "sS",
+    "aIA",
+    "R",
+    "hjkl",
+    "wbe",
+    "0$",
+    "fF",
+    "g",
+    "123456789",
+    "u",
+    "<C-r>",
+    "wednesday",
+    "ten",
+    "dmi"
+  ],
+  "teachesKeys": [
+    "cC",
+    "sS",
+    "aIA",
+    "R"
+  ],
+  "par": 46,
+  "solution": "jId<Esc>$hRme<Esc>jbCten<Esc>6wcwwednesday<Esc>jFjsh<Esc>jAt<Esc>Fgai<Esc>",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "fix only what slipped and keep what i meant",
+        "dear you, i am gonna say this plainly the first time",
+        "count the days again six seven eight nine ten",
+        "the week goes monday tuesday wednesday thursday",
+        "it is kinda easier than saying nothing",
+        "and i hope you can forgive the last"
+      ]
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 150
+    }
+  ],
+  "beats": [
+    {
+      "id": "the-word-that-isnt-wrong",
+      "text": "You could change every word in this room. Some of them were never wrong, only yours.",
+      "startling": false,
+      "on": {
+        "kind": "command-used",
+        "pattern": "^\\d*[cC]"
+      }
+    },
+    {
+      "id": "left-as-written",
+      "text": "You have rewritten letters like this until they said nothing. This one still sounds like someone.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "fix only what slipped and keep what i meant",
+          "dear you, i am gonna say this plainly the first time",
+          "count the days again six seven eight nine ten",
+          "the week goes monday tuesday wednesday thursday",
+          "it is kinda easier than saying nothing",
+          "and i hope you can forgive the last"
+        ]
+      }
+    }
+  ]
+}

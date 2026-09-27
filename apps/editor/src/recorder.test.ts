@@ -9,8 +9,8 @@
  *
  * Every scenario here was measured against a real `GameSession` on the shipped
  * `act2-grammar-awakens` fixture before it became a test: `di(G` wins at 4/4,
- * `di(kG` wins with a refused `k` at 5/5, `x` is rejected by the stage's own
- * `allowedKeys`, and thirteen `l`s lose to the `keystrokes-over: 12` budget.
+ * `di(kG` wins with a refused `k` at 5/5, `<C-v>` is rejected by the stage's
+ * own `allowedKeys`, and thirteen `l`s lose to the `keystrokes-over: 12` budget.
  */
 
 import { readFileSync } from 'node:fs';
@@ -85,17 +85,17 @@ describe('the keystone: a recording becomes a solution that wins on its own', ()
 
 describe('a recording that cannot become a solution refuses to arm', () => {
   it('a key the stage locks, named in the reason', () => {
-    const rec = play(new GameSession(act2, { difficulty: 'nomagic' }), 'x');
-    expect(rec.rejected).toEqual([{ key: 'x', line: 'You have not been given that key yet.' }]);
+    const rec = play(new GameSession(act2, { difficulty: 'nomagic' }), '<C-v>');
+    expect(rec.rejected).toEqual([{ key: '<C-v>', line: 'You have not been given that key yet.' }]);
     // Rejected keys never tick, so the tally and the token list disagree — which
     // is exactly why par cannot be taken from `session.keystrokes`.
     expect(rec.keystrokes).toBe(0);
-    expect(rec.tokens).toEqual(['x']);
+    expect(rec.tokens).toEqual(['<C-v>']);
 
     const armed = arm(rec);
     expect(armed.ok).toBe(false);
     if (armed.ok) return;
-    expect(armed.reason).toContain('"x"');
+    expect(armed.reason).toContain('"<C-v>"');
     expect(armed.reason).toContain('allowedKeys');
   });
 
@@ -246,9 +246,9 @@ describe('the all-three-presets replay, run at record time', () => {
   it('names keys the stage rejects, which the schema alone cannot see', () => {
     // Not reachable by arming — `arm` refuses first — but reachable by a
     // hand-typed solution, and it is the hole `validate:stages` checks for.
-    const replays = replayAtPresets(act2, 'x');
+    const replays = replayAtPresets(act2, '<C-v>');
     expect(replays.every((r) => !r.won)).toBe(true);
-    expect(replays[0]?.detail).toContain('keys rejected: x');
+    expect(replays[0]?.detail).toContain('keys rejected: <C-v>');
   });
 
   it('refuses a WON replay that rejected a key, which is the case the outcome hides', () => {

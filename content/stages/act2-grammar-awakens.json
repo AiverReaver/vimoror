@@ -32,8 +32,8 @@
       "label": "a spare register"
     }
   ],
-  "allowedKeys": ["hjkl", "0123456789", "^", "$", "gg", "G", "dwbe", "i(", "yp"],
-  "teachesKeys": ["d", "i("],
+  "allowedKeys": ["hjkl", "0123456789", "^", "$", "gg", "G", "dwbe", "i(", "yp", "xX", "r", "u", "<C-r>", "D"],
+  "teachesKeys": ["d", "dd", "D", "i("],
   "par": 4,
   "solution": "di(G",
   "win": [

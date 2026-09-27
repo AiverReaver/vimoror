@@ -1382,8 +1382,11 @@ exists because the thing it catches otherwise fails silently and late.
 - [x] **Win, lose and a beat's trigger are ONE condition vocabulary.** The plan
       listed "triggers" and "story beats" as separate overlay items; they
       collapse, because a trigger with no beat attached has nothing to do and a
-      beat needs exactly one condition to fire on. Positional conditions name an
-      ENTITY rather than carrying coordinates — a goal the player must reach has
+      beat needs exactly one condition to fire on. **[M6 Wave D correction: a
+      beat's `on` can also be an all-of array of two or more conditions, the
+      same rule `win` already had — see this doc's Wave D block.]** Positional
+      conditions name an ENTITY rather than carrying coordinates — a goal the
+      player must reach has
       to be drawn somewhere, and a second copy of its coordinates is a second
       thing to drift.
 - [x] **`beat.startling` is REQUIRED, not defaulted to `false`.** A default is
@@ -4002,8 +4005,8 @@ for refusing a Zod mirror of `EngineSnapshot`.
 
 ## M6 — Acts II–VI
 
-**`docs/M6-PLAN.md` is the decomposed build plan** (written 2026-09-25; **Waves A
-and B done 2026-09-25**, C–G not started) — ten facts verified against source,
+**`docs/M6-PLAN.md` is the decomposed build plan** (written 2026-09-25; **Waves
+A–D done 2026-09-26**, E–G not started) — ten facts verified against source,
 seven waves A–G, and a done-line.
 Three facts change the milestone's shape: the curriculum table has **fourteen**
 rows, so M6 authors **ten** stages, not nine; four of the six remaining beats
@@ -4013,7 +4016,9 @@ undo and macro stages Acts II–III teach. So M6 opens with two code waves (engi
 debts, game-layer debts) before any content. The horror layer (director caller)
 is out of scope and proposed as M7.
 
-- [ ] Remaining stages authored
+- [ ] Remaining stages authored — **Acts II and III done** (Wave C's four Act
+      II stages plus stage 5's declaration widened; Wave D's two Act III
+      stages); Acts IV–VI remain
 - [ ] Placement skill-check to skip ahead (fixes the "painful re-unlocking"
       complaint returning vim-adventures players had)
 - [ ] Interleaved free-play rooms with real prose and code (fixes "puzzles that
@@ -4299,16 +4304,549 @@ scoring,gating}.ts` and five of their tests, `apps/web/src/runner.tsx`,
       - `pnpm goldens:verify` 1200, zero bytes changed.
       - `pnpm test:e2e` 8/8.
 
+### Wave C — Act II — **done** (2026-09-26)
+
+Four new stages authored, adversarially verified (First Blood and Change &
+Build in round 2, Inventory and Precision Objects in round 3), then integrated
+into the working tree by a separate agent whose only job was the integration:
+copy the frozen files in byte-for-byte, wire the campaign, widen stage 5's
+declaration, move the two hardcoded consumers `docs/M6-PLAN.md` named, update
+docs, and gate. No stage file was edited during integration. Files: the four
+new `content/stages/` files, `content/campaign.json`,
+`content/stages/act2-grammar-awakens.json`, `apps/editor/src/recorder.test.ts`,
+`apps/web/src/select-screen.test.ts`, and this doc plus
+`curriculum.md`/`story-bible.md`/`M6-PLAN.md`/`HANDOFF.md`. Nothing in
+`packages/`, `tools/` or the E2E specs changed.
+
+- [x] **`act2-first-blood`** (stage 4, inserted before stage 5) — par 12,
+      `wexu<C-r>jXjfzra`, teaching `x X r u <C-r>`, all five pressed. The route
+      deliberately plays a `u`/`<C-r>` round trip back to the same state: `u`
+      and `<C-r>` are both taught here, and winning ON `<C-r>` (`command-used
+      "^<C-r>$"`) is reserved for Act III's undo boss, so the round trip is
+      *content*, not a dead pair of keystrokes — see the round-trip item below.
+      Two beats, both unnamed atmosphere: `first-cut` (`buffer-equals` the
+      buffer with only line 0 fixed, so it fires on the tick the first
+      deletion lands) and
+      `chose-it-again` (`command-used "^<C-r>$"`, fires on the redo itself).
+      `route-check.ts` and 20+ adversarial probes: ALL OK at all three presets;
+      real-Vim-diffed at every prefix.
+- [x] **`act2-change-and-build`** (stage 6) — par 46,
+      `jId<Esc>$hRme<Esc>jbCten<Esc>6wcwwednesday<Esc>jFjsh<Esc>jAt<Esc>Fgai<Esc>`,
+      teaching `c C s S a I A R`. Seven of eight pressed; `S` is declared-only
+      (sugar for `cc`, same standard Act I's `F`/`T` already set). Each of the
+      six slips maps to exactly one taught key by a rule the buffer states to
+      itself on line 0 (`"fix only what slipped and keep what i meant"`) — see
+      the legibility item below. Carries the named beat **"the word that isn't
+      wrong"** (`the-word-that-isnt-wrong`, `command-used "^\\d*[cC]"`, fires on
+      the first change-family command) plus one unnamed atmosphere beat
+      (`left-as-written`, `buffer-equals` the final state).
+- [x] **`act2-inventory`** (stage 7) — par 14, `"ayyjjyyjj"apP`, teaching
+      `y p P` and named registers (`"a`), all pressed. `u` is deliberately NOT
+      permitted (bypass item 2 below), so a mistaken put cannot be undone and
+      costs a retry — the same trade `act1-two-worlds` makes, which permits no
+      deletion at all. Two unnamed atmosphere
+      beats: `named-before-moving-on` (`command-used "^\"[a-z]yy$"`, matches any
+      named register, not only `a`) and `two-copies` (`buffer-equals` final).
+      The title is one word, `Inventory`, against the rest of Wave C's
+      two-to-three-word title case — it matches `curriculum.md`'s own assigned
+      name verbatim, so it stands as presumably deliberate; recorded rather
+      than changed, since the stage files are frozen.
+- [x] **`act2-precision-objects`** (stage 8, Act II's capstone) — par 44,
+      `jcitnow<Esc>jci"ready<Esc>da(jdawjciwfinally<Esc>yiwjwp%`, teaching
+      `iw aw i" a( it %`, all six pressed and `cit`/`ci"` strictly locally
+      optimal (`par-search.ts` Part B). A glossary the buffer writes to itself
+      on line 0 makes every replacement legible on `nomagic` — see below. The
+      carried word (`yiw` off the `finally` just typed, `p` into the empty `()`
+      at the exit) is a callback to stage 5's shipped beat *"The brackets stay.
+      Something has to hold the shape of the space where it was."* Two unnamed
+      atmosphere beats, both `buffer-equals` at intermediate/final states:
+      `one-is-enough`, `hole-that-remembers`.
+- [x] **`act2-grammar-awakens` widened, route untouched.** `allowedKeys` gains
+      `"xX", "r", "u", "<C-r>", "D"` (stage 4's keys, per the spaced-repetition
+      rule stage 5 must now satisfy, plus `D`); `teachesKeys` becomes
+      `["d", "dd", "D", "i("]`. `di(G` still wins clean at par 4 unchanged —
+      `route-check.ts` reconfirmed ALL OK. `D` was added purely so its row in
+      curriculum's per-skill table reads *covered*; it is declared and
+      permitted, not pressed, the same standard already accepted for `F`/`T`
+      (`docs/curriculum.md` convention 10) and now for `S` above.
+- [x] **`apps/editor/src/recorder.test.ts` moved off `x`**, which stage 5 now
+      permits, onto `<C-v>`, which no Act II stage permits. Two assertions and
+      the file's header sentence, nothing else:
+      - `'a key the stage locks, named in the reason'` — `rec.rejected`,
+        `rec.tokens` and the `arm()` reason string, all re-keyed to `<C-v>`.
+      - `'names keys the stage rejects, which the schema alone cannot see'` —
+        `replayAtPresets(act2, ...)`'s detail string, re-keyed to `<C-v>`.
+      - The inline `'gated'` fixture test (its own `allowedKeys: ['l']`, no
+        connection to act2) was left alone, as the plan named.
+      - **Confirmed broken before the fix**: run against the file as it stood
+        before this move, both assertions failed (`rec.rejected` came back
+        `[]` instead of naming `x`; the detail string came back `'never won —
+        still playing when the solution ran out'` instead of naming `x`) —
+        stage 5's widened `allowedKeys` is what broke them, exactly as
+        `docs/M6-PLAN.md` predicted.
+      - **Mutation-checked**: `<C-v>` temporarily added to
+        `act2-grammar-awakens.json`'s `allowedKeys`, both new assertions failed
+        (`rec.rejected` empty, detail missing `keys rejected: <C-v>`), the file
+        restored and `git diff` shows only the intended stage-5 edit remains —
+        so the two assertions are load-bearing, not decoration.
+- [x] **`apps/web/src/select-screen.test.ts:20-24`** — the grouping is now
+      `[1, [three act-1 ids]], [2, [the five act-2 ids in campaign order]]`,
+      title corrected to name five. `campaign.ts` reads `content/campaign.json`
+      directly, so no other file needed a change for this.
+- [x] **`docs/curriculum.md` convention 6 settled**: a text object is the
+      motion in "operator + motion", so `act2-grammar-awakens` previewing `i(`
+      one stage ahead of its family is the grammar lesson, not a leak; stage 8
+      claims the text-object ROW. A new "Act II, skill by skill" section
+      mirrors Act I's, produced by a scratch script
+      (`act2-skill-table.ts`, not committed) that expands every stage's
+      `teachesKeys` through `expandKeySpecs` and checks each token against
+      `allowedKeys` and the tokenized `solution` — every row reads *covered*.
+      Four new numbered conventions (11–14) record what this wave learned: par
+      is only honest if measured for local optimality edit by edit; a typed
+      word widens the mode-blind gate, so its letters are chosen as carefully
+      as `allowedKeys`; a required change must be inferable from the buffer
+      alone, since `nomagic` shows no hints; a round trip hints will never
+      recommend can still belong in a route, deliberately.
+- [x] **The "13 stages" heading fixed**, here, in `curriculum.md`, and in
+      `curriculum.md`'s own "12-stage progression" paragraph, which had
+      accounted for the `:w`/Stage-13 split but not the earlier 12a/12b split
+      — both now read fourteen (`docs/M6-PLAN.md` fact 1).
+- [x] **Four content bypasses found and closed**, none surviving in the
+      shipped files. Three were found by the scratchpad's uniform-cost search
+      over `vim-core`'s pure `step()` (`par-search.ts`), which round-1 hand
+      probing had no way to reach; the fourth by a round-2 verifier running
+      that same search widened to 2,000,000 states:
+      1. **Inventory, a two-line direct yank.** Round 1's draft was beatable by
+         `yjjjjp` (6 keys, one yank spanning both lines) against a 14-key
+         intended route. Closed by separating the two memories with a line
+         nobody should copy as one unit.
+      2. **Inventory, the `u` paste-yank-undo trick.** On round 1's revision
+         (first thing on line 0, second on line 2, target first-then-second),
+         permitting `u` let the search find `yyjpyjujjjp`, 11 keys: paste the
+         first line under the separator so the two memories are adjacent,
+         yank both with `yj`, undo the paste, walk down, put. `u` was removed
+         from `allowedKeys` for it. Item 3's fix later REVERSED the target
+         order, and against the shipped layout that same witness no longer
+         wins: its `yj` reads the pair in buffer order, LAST-then-FIRST, the
+         reverse of what the win now asks for (a verifier replayed it with
+         `u` added in memory: stays `playing`). No winning `u` route is known
+         on the shipped layout, but none was searched for exhaustively (clean
+         to cost 10, memory-bound at 11), so `u` stays locked on scope — the
+         stage does not teach undo — rather than on a measured bypass.
+      3. **Inventory, the `p`/`P` register-name append trick.** `"pyyjj"Pyyjjp"`
+         (13 keys) exploits the mode-blind gate: `p`/`P` can name a register
+         too, and `"P` APPENDS to it. Found by the round-2 verifier's 2M-state
+         search. Not closeable by locking a key — `p`/`P` are the stage's own
+         lesson — so closed by ORDER: the buffer lists the LAST thing above the
+         FIRST thing and states the goal as first-then-last, so an appended
+         register (which can only read top-to-bottom as last-then-first,
+         because the cursor only moves down) lands in the wrong order. Measured
+         to stay `playing`, never winning.
+      4. **Precision Objects, deletion shortcuts and an ahead-reaching `da(`.**
+         Round 1 had `4ldtr` beating `citready<Esc>` on one edit, and `da(`
+         reaching across a line boundary to a hedge it should not have reached
+         yet. Closed by making every typed replacement share nothing with what
+         it replaces (defeats `dtr`/`dfr`-shaped shortcuts) and by moving the
+         parenthetical hedge onto the SAME line as the quote it follows, so
+         `da(` never has anywhere ahead to reach.
+- [x] **Two legibility redesigns**, both because `nomagic` shows no hints so a
+      required change must be inferable from the buffer alone (new convention
+      13). **Change & Build**'s first draft required changes a player cannot
+      infer (`"solved"` → `"odd"`, `"flat"` → `"hollow"`); redesigned around a
+      rule the buffer states to itself on line 0. **Precision Objects**'s first
+      draft failed round 2 on the same ground (`later`→`now`, `"not yet"`→
+      `"ready"`, `never`→`finally` unstated); redesigned around a glossary line
+      0 writes to itself, with the exit line's last word closing the loop.
+- [x] **Found and not fixed, per the lead's own instruction not to touch
+      `hints.ts`/`runner.tsx` this wave**: a hint queried MID-command shows the
+      full next resolved step from a settled state, so typing it literally on
+      top of still-pending keystrokes can silently corrupt the buffer instead
+      of erroring (First Blood: after `f`, the hint still reads `fz`; after
+      `r`, `ra`; Precision Objects: after `c`, `d` or `ci`, the hint shows the
+      whole next command from a rewound state — reproduced at every multi-key
+      command boundary in its route). This is the **same pre-existing,
+      already-shipped mechanism** as `act2-grammar-awakens` (after `d` the hint
+      reads `di(`, and typing it gives `dd`), which Wave B pinned as a
+      whole-step hint deliberately. At the granularity the game's own hint
+      contract actually operates on — RESOLVED STEP boundaries — hints on all
+      four new stages are verified safe at every boundary, every preset. Filed
+      as a separate task, outside Wave C's scope, not this wave's to fix.
+- [x] **The First Blood round trip, accepted rather than authored around.**
+      `<C-r>` is taught at stage 4 and reserved as a WIN condition only on Act
+      III's undo boss, so the shipped route plays `u` then `<C-r>` back to the
+      same state on purpose, at cost. `hints.ts`'s last-match rule skips a
+      round trip because the state after it equals the state before it, so a
+      player who skips the detour finishes 2 under par (10 keys) with a
+      correct hint at every step that remains. The alternative — not teaching
+      `<C-r>` at stage 4 at all — was rejected; this is filed next to the
+      shared mid-command-hint item as a second found-and-not-fixed, but it is a
+      design trade-off, not a defect.
+- [x] **`par-search.ts` Part A is inconclusive (truncated) for First Blood,
+      Change & Build and Precision Objects** — a truncated global search is
+      only a LOWER BOUND, never a proof that no cheaper route exists. Part B
+      (per-edit local optimality) plus 20+ hand probes per stage carry the
+      claim instead for those three. Inventory's Part A is also inconclusive
+      (truncated at cost 10-12 depending on state cap; an 8M-state attempt
+      exhausted memory before finishing) — the same lower-bound caveat as the
+      other three stages. The no-win-under-12 conclusion rests on the lead's
+      separate manual counting argument (buffer only grows by exactly two
+      lines, no delete keys are permitted, and the register/cursor mechanics
+      force the 14-key route), not on a completed Part A search.
+- [x] **All five Act II stages complete in the app**, played in order from a
+      save seeded through `act1-word-power` at `:set magic`, each unlocked by
+      winning the one before it and entered through `next stage`: First Blood
+      `12 keys, par 12 — exactly par · [*] clean run` (the undo exemption
+      holding in the real runner), The Grammar Awakens 4/4, Change & Build
+      46/46, Inventory 14/14 and Precision Objects 44/44, every one a clean run.
+      Every beat fired on its intended tick, read off `.dialogue` mid-route:
+      `first-cut` on the first `x`, `chose-it-again` on the redo, the named
+      beat on Change & Build's first `C`, `named-before-moving-on` on `"ayy`,
+      `one-is-enough` after `daw`, `hole-that-remembers` on the paste. No
+      console errors. Precision Objects is the campaign's last stage and shows
+      no `next stage`, which is Wave F's ending to add. **[M6 Wave D
+      correction: Precision Objects is no longer the campaign's last stage --
+      act3-echo and act3-automation now follow it.]** **Two browser-tool
+      traps, measured:** the tool's multi-character `type` action dropped keys
+      into the runner, while single `key` presses land; and `shift+x` arrives
+      as `event.key "x"`, so First Blood's `X` deleted the wrong letter until
+      it was sent as the literal key name `X`. Both are harness artifacts: a
+      real keyboard delivers `"X"`, and `keyTokenFor` reads `event.key`.
+- [x] **Gate.**
+      - `pnpm typecheck` clean.
+      - `pnpm test` **1855 → 1871** (35 files unchanged). No test file needed
+        an edit beyond `recorder.test.ts` and `select-screen.test.ts` — the
+        rest of the delta is the dynamic per-stage sweeps
+        (`schema.test.ts`, `draft.test.ts`, `session.test.ts`,
+        `campaign.test.ts`, `tools/spaced-repetition.test.ts`) picking up four
+        new stage files with no test edit, exactly as `docs/M6-PLAN.md`'s
+        hardcoded-consumers section predicted.
+      - `pnpm validate:stages` **8/8** stage files valid, including check 4
+        (spaced repetition) on all four new stages and the widened stage 5.
+      - `pnpm goldens:verify` **1200**, zero bytes changed (`git status` shows
+        nothing under `tools/goldens/`) — expected, since nothing under
+        `packages/vim-core/` or `tools/goldens/` changed this wave.
+      - `pnpm test:e2e` **8/8**, unchanged — none of the eight specs touches
+        Act II.
+
+### Wave D — Act III — **done** (2026-09-26)
+
+Two stages designed, then adversarially verified over four rounds: round 1 had
+two designers, each stage attacked by three verifier lenses (bypass hunter,
+engine/gate/hints auditor, voice/pedagogy/legibility); rounds 2–4 each ran
+repair then the same three lenses again; round 4 ended with all six lens
+verdicts **pass**. The lead then made one final content edit to The Echo's
+`look-back` beat and re-measured it. A separate integrator then copied the
+frozen files in byte-for-byte, wired the campaign, ran the hardcoded-consumers
+sweep, added the Wave D unit test against the shipped file, updated docs, and
+gated — the same split Wave C used. Everything below is measured; the
+round-by-round record is this block. Files: the two new `content/stages/` files, `content/campaign.json`,
+`apps/web/src/select-screen.test.ts`, `packages/game/src/session.test.ts`
+(the new unit test), and — the one code wave inside a content wave —
+`packages/game/src/{schema,rules,session}.ts` and three of their tests,
+`apps/editor/src/{draft.ts,conditions-panel.tsx}` and `draft.test.ts`, plus
+this doc and `curriculum.md`/`story-bible.md`/`M6-PLAN.md`/`HANDOFF.md`/
+`MergedPlan.md`/`M2-PLAN.md`. No stage file was edited during integration; both
+were `cmp`-verified byte-identical to the frozen source both before and after
+the mutation tests below restored them.
+
+- [x] **The one code change — a user-approved deviation from "content, not
+      code".** Round 1, all three Echo lenses independently: a beat's `on` was
+      ONE condition, so `the-undo-boss` (`command-used '^<C-r>$'`) fired on the
+      FIRST successful redo anywhere — an exploratory `u<C-r>` right after the
+      first fix, or the first of two redos after over-undoing — and beats fire
+      once, so the real winning redo then carried no beat. `win` was never
+      wrong; no content-only fix exists, because no single condition can say
+      "this redo, AND the buffer is final." **The user chose (asked mid-wave)**
+      to let a beat's `on` be an ALL-OF array, like `win`. Built by one agent,
+      adversarially reviewed by another; the review passed with one should-fix
+      (a comment overstating the empty-array error), corrected by a fix agent.
+      - `schema.ts` adds `beatTriggerSchema = z.union([conditionSchema,
+        z.array(conditionSchema).min(2)])`. `min(2)` makes the canonical form
+        explicit: one condition is always written bare, never as a
+        one-element array. Also exports `beatConditions(beat)`.
+      - `conditionsOf` flattens an array trigger with per-condition paths
+        `beats.i.on.j`, so an entity-reference issue on an all-of beat points
+        at the right condition.
+      - `rules.ts` extracts `allConditionsHold(conditions, ctx)`, now used by
+        both `win`'s `evaluate()` and the beat check.
+      - `session.ts`: a beat fires when `allConditionsHold(beatConditions(beat),
+        ctx)`.
+      - `apps/editor/src/draft.ts` adds `triggerConditions(on)` and
+        `triggerFromConditions(list)` — the second writes the canonical form: a
+        bare condition for one, an array for two or more.
+      - `apps/editor/src/conditions-panel.tsx`: a beat's trigger now renders
+        through the existing `ConditionList` ("when": all of these on the same
+        tick) instead of a single `ConditionEditor`.
+      - Tests: `schema.test.ts` +3, `session.test.ts` +2 (the undo-boss shape:
+        an exploratory redo neither fires nor spends the beat, and a retype
+        never fires it), `draft.test.ts` +6 (a byte round trip plus the
+        normalization pair).
+      - **Mutation-checked**, every mutant reverted: evaluate only the first
+        condition (both new `session.test.ts` cases fail); `some` instead of
+        `every` (11 tests fail, `win`'s callers included); drop the
+        `conditionsOf` flattening (the path test fails); the export wrap was
+        also mutated.
+      - **Consumers checked and unaffected:** `difficulty.ts`, `hints.ts`,
+        `gentle.ts`, `scoring.ts`, the `apps/web` runner and select screen, the
+        editor's play pane, store and recorder, `stage-view`, `validate-stages.ts`,
+        `spaced-repetition.ts`.
+      - Gated on its own, before any Act III content existed: **1871 → 1882**
+        tests (35 files), `validate:stages` 8/8, goldens 1200 with zero bytes
+        changed. This is the baseline Act III's own gate below builds on, not
+        1871 — see `docs/M6-PLAN.md`'s Wave D bullet for that arithmetic
+        spelled out.
+      - Docs this left false, corrected in this same change (not a rewrite —
+        a bracketed M6 Wave D note next to each): `docs/story-bible.md` ~52–53
+        ("the trigger is a condition") and its escalation-ceiling paragraph's
+        "choosing a condition that already exists" list (which also lacked
+        `command-used`); `MergedPlan.md:337`; `docs/M2-PLAN.md:336-339`; this
+        doc's own M2 Wave B record just above; `docs/M6-PLAN.md`'s fact 4
+        (`"which is exactly the undo boss"` covered the WIN, not the BEAT).
+- [x] **`act3-echo`** (stage 9, "The Echo") — par **17**, solution
+      `cwthe<Esc>j0.j0.j0.u<C-r>`, `keystrokes-over: 50`. Buffer: four
+      `teh door is locked …` lines (a rumination of checking), then two rule
+      lines the room states to itself — *"the room lets you look back once at
+      how it used to read"*, *"the fix only stays once you choose the fix
+      again after that"* — both opening with `the`, so a stray `j0.` on either
+      is a byte-identical no-op. Gate `cw j k 0 . u <C-r> the`; `teachesKeys`
+      is `. u <C-r>` — `u`/`<C-r>` are RE-DECLARED from First Blood on purpose,
+      because the clean-run exemption reads `teachesKeys` and M6's done-line
+      demands a clean run by the stage's own taught route. Not permitted: `q`,
+      `@`, `:`, `-`, `+`, and no digits. Win:
+      `[buffer-equals FINAL, command-used '^<C-r>$']`. Four beats, all
+      `startling: false`: `already-underway` (buffer after the first fix),
+      `four-times` (buffer FINAL, first reached, by any route), `look-back`
+      (ALL-OF `[buffer-equals PRE, command-used '^u$']`, PRE being FINAL with
+      line 3 back to its typo — exactly what the route's ending `u` shows), and
+      the named **`the-undo-boss`** (ALL-OF
+      `[buffer-equals FINAL, command-used '^<C-r>$']`). Measured by the lead on
+      the final file: route-check ALL OK (real-Vim agreement at every prefix,
+      clean at magic/nomagic); the keystroke each beat fires on, across nine
+      routes including three that win (canonical 17; early exploratory
+      `u<C-r>` 19; over-undo `uu<C-r><C-r>` 19) and six that don't (retype with
+      no redo, 30; retype then `u<C-r>`, 32, wins; `.` after `u`, 17, then
+      `u<C-r>` wins; a failed `<C-r>` at FINAL, 16; overshoot with `jj`,
+      recovered with `k`, 19, wins; an extra fourth `j0.`, 20, wins) —
+      `look-back` never fires before the ending undo in any of them. Par
+      honesty: Part B (per-edit local optimality) is optimal on every segment
+      including `k` in the alphabet; round 1's bypass verifier ran a targeted
+      search from the state after the first fix, with `u`/`<C-r>` locked, at
+      2M states NOT truncated, proving `j0.`×3 (9 keys) optimal for the
+      remaining three lines; a no-dot route counts to 32 by hand; Part A
+      (global) truncates at cost 10 even at 700k states, a lower bound only —
+      the same posture as four of Wave C's stages.
+- [x] **`act3-automation`** (stage 11, "Automation", Act III's capstone) — par
+      **24**, solution ``mmqqj0wwwhDq@q@@@@@@`m<C-o><C-i>``,
+      `keystrokes-over: 60`. Buffer: line 0 states the ritual itself ("first,
+      note where you are, say it once, come back here to check"), lines 1–5 a
+      three-word chore said twice (`lock the door lock the door`, …), line 6
+      closes the loop ("back to check, back to where you were, back to check
+      once more"). Gate `` j k 0 w h D q@ m ` ' <C-o><C-i> `` — **no count
+      digits at all**, and `0` cannot start a count; `teachesKeys` is
+      `` q@ m ` ' <C-o><C-i> ``, the mark family split into three readable
+      entries as select-screen copy, with `'` declared-only sugar (identical to
+      `` ` `` here, since the mark sits at column 0 of a non-blank line). Not
+      permitted: `u`, `<C-r>`, `g-`, `g+`, `:`. Win:
+      `[buffer-equals FINAL, command-used '^\d*<C-i>$']` — the ritual ends by
+      going forward again. Two beats: the named **`the-macro-that-isnt-yours`**
+      (restrained version, no pre-seeded register) — `` command-used '^\d*@[a-z@]$' ``,
+      firing on the macro's first RUN — and `said-once` (`buffer-equals`
+      FINAL). Route-check ALL OK against real Vim, each prefix its own Vim
+      process; beats fire on the intended ticks at all three presets; clean at
+      magic/nomagic. An exhaustive BFS from right after the recording closes
+      COMPLETED at depth 8 (1,220,960 states): the four-application replay
+      phase cannot be done under 8 keys; the same search with `k` in the
+      alphabet is partial (depth 7 complete, zero hits; depth 8 exhausted
+      memory). Part A of par-search truncates at cost 6–9, a lower bound only.
+- [x] **The Echo — found and fixed across rounds:**
+      1. **r1, blocking, found by all three Echo lenses:** the beat fired
+         early — see the all-of trigger item above.
+      2. **r3, blocking:** a navigation overshoot (e.g. `j` off line 0 before
+         fixing it) stranded a typo line forever, since `u`/`<C-r>` only move
+         the cursor to an earlier edit's own start. Fixed by permitting `k`
+         as a pure recovery key.
+      3. **r3, should-fix:** a fourth `j0.` silently rewrote a frame line's
+         first word `you` into `the`, leaving a plausible sentence. Fixed by
+         making both frame lines open with `the`.
+      4. **r3, note:** `look-back` (bare `^u$`) fired on ANY first `u`. The r4
+         fix `[FINAL, ^u$]` made it unreachable in ordinary play, because the
+         ending `u` leaves FINAL on that tick. The lead retargeted it to
+         `[PRE, ^u$]`.
+      5. **r3, notes:** an antecedent drift ("it") and a four-word overlap
+         ("you go back to") with Automation's own text. Both rewritten.
+      - **Recorded, not fixed (r4 notes):** a plain `j` overshoot without `0`
+        lands at col 2 on a frame line, where `.` (mid-word `cw`) makes a
+        visible `ththe…` — recoverable with one `u`, and plainly visible
+        rather than silent. `k` composes with `c` as a linewise motion
+        (`ck`/`cj` merge two lines); it can never become a bypass (nothing can
+        insert a newline) and one `u` restores it.
+- [x] **Automation — found and fixed across rounds (four bypass or dead-end
+      classes):**
+      1. **r1, blocking, found by two lenses independently:** a counted replay.
+         Digit `3` was permitted for the body's `3w`, so `3@@`/`3@q` folded the
+         replays: 21 keys < par 24. Fixed by removing every digit 1–9 and
+         writing `www`.
+      2. **r2, blocking:** a reordering. Starting the recording on line 0 with
+         the body's `j` at the front drops the separate bare `j`: 24 < par 25.
+         The round-2 bypass hunter's exhaustive search missed it because it
+         started AFTER the recording closed; the round-2 engine lens found it.
+         Adopted as the shipped route. A targeted search over the whole
+         reordering class (17 candidates: recording boundaries, replay
+         grouping, recursion, full-manual, `k` effects) never beat 24; tied
+         twice (`qq` before `mm`, and `0` before `j`).
+      3. **r1–r2, blocking:** the dead end. With no `k` and no undo, a mark set
+         late, or on the line finished on, collapses the jumplist (same-line
+         dedup, Vim-faithful `cleanupJumps`), so `<C-i>` has nothing to walk.
+         Fixed at r3 by permitting `k`; the worst measured recovery is 53 keys,
+         under the budget of 60.
+      4. **r2–r4, legibility:** line 0 now opens with "first, note where you
+         are" (WHERE and WHEN); line 6 states the three ending movements.
+      - **Lead rulings, recorded rather than designed around:** (a) a
+        recursive macro (`@q` typed while recording `q`), or any destructive
+        manual mistake (e.g. `0wwwhD` on line 0), corrupts text permanently on
+        this no-undo, no-insert stage — the Inventory precedent, "a mistake
+        costs a retry." (b) Off-route tier-2 hints can repeat a step that does
+        not converge, or even one that fails every time — `hints.ts`'s generic
+        fallback (the first route position with the same buffer; the runner
+        says "off the route"). Filed as a separate task (below). It can never
+        cost a run: only `nomagic` enforces the budget, and `nomagic` shows no
+        hints.
+- [x] **Harness and tooling facts found this wave (`HANDOFF.md`'s harness
+      notes carry copies):** `gen.vim`'s `Setup()` resets registers,
+      marks and jumps but never stops
+      an open `q` recording, so a batched case ending mid-recording poisons the
+      next case's register; committed goldens are safe (`goldens:verify`
+      re-runs every case in isolation), but any batched caller (fuzz, triage,
+      ad-hoc route checkers) can report garbage — filed as a separate task, and
+      this wave's scratch route checker now runs one Vim process per prefix
+      instead. The scratch `par-search.ts` dedupe key was widened for Act III
+      to cover the full editor state (dot record, macros and recording, marks,
+      jumps, pcmark, desiredCol, search state, and the undo tree as reachable
+      by `u`/`<C-r>`) and reproduced Wave C's First Blood results exactly. Part
+      B cannot see cross-segment merges or reorderings — both Automation
+      bypasses were of those kinds, closed by targeted searches over where a
+      recording starts and ends, and how its body is ordered, rather than by
+      widening Part B itself. Every shipped stage keeps its lines at ≤ 63
+      characters (`apps/web/src/frame.ts`'s `MIN_COLS`); round 3's Automation
+      draft had 86- and 98-character lines and was rewritten for it.
+- [x] **Two tasks filed as separate, out of Wave D's scope (chips shown to the
+      user, not fixed here):** `hints.ts`'s tier-2 off-route non-convergence
+      (the lead ruling above); `gen.vim`'s open-recording leak.
+- [x] **The Wave D unit test** (`docs/M6-PLAN.md`'s own done-line: "the undo
+      boss is unwinnable without `<C-r>`"). `packages/game/src/session.test.ts`,
+      next to "the undo boss fixture" block, loads the SHIPPED
+      `content/stages/act3-echo.json` through the file's own `loadStage` — a
+      mutation of the real file, not a fixture copy, is what has to fail it.
+      Five cases: the shipped solution wins at par with `the-undo-boss` firing
+      on its final tick (the redo); the 30-key retype route
+      (`cwthe<Esc>j0cwthe<Esc>j0cwthe<Esc>j0cwthe<Esc>`) reaches the FINAL
+      buffer and does not win; a `<C-r>` from there fails
+      (`nothing-to-redo`) and still does not win, while `u` then `<C-r>` from
+      there recovers the win; `.` after `u` reaches FINAL by repeat rather
+      than by redo and does not win, and the eventual redo from there does; an
+      exploratory `u<C-r>` right after the first fix (buffer not yet FINAL)
+      neither wins nor fires `the-undo-boss`, and the real winning redo, later
+      in the same route, does. All five pass on the shipped file's first run.
+      **Mutation-checked against the real file, both mutants restored and
+      `cmp`-verified byte-identical to the frozen source afterward:**
+      - dropping the `command-used` condition from `win` — the retype-route
+        test and both tests built on top of it (5 of the block's 5 cases) fail,
+        since `buffer-equals` alone now lets the retype route win;
+      - making `the-undo-boss`'s `on` the bare `command-used` condition
+        instead of the all-of array — only the exploratory-redo case fails
+        (the beat now fires early, exactly the round-1 bug the all-of trigger
+        exists to prevent), the other four still pass.
+- [x] **Gate.**
+      - `pnpm typecheck` clean.
+      - `pnpm test` **1882 → 1895** (35 files unchanged). The +13: the Wave D
+        unit test above (+5), plus the dynamic per-stage sweeps picking up two
+        new stage files with no test edit — `session.test.ts`'s "every shipped
+        fixture wins by its own solution" (+2), `schema.test.ts`'s two
+        `content/stages` sweeps (+4), `draft.test.ts`'s byte round trip (+2) —
+        exactly as `docs/M6-PLAN.md`'s hardcoded-consumers section predicted.
+        1882 is the post-code-change baseline (see the all-of trigger item
+        above), not Wave C's 1871.
+      - `pnpm validate:stages` **10/10** stage files valid, including check 4
+        (spaced repetition) on both new stages.
+      - `pnpm goldens:verify` **1200**, zero bytes changed (`git status
+        tools/goldens` shows nothing) — expected, since nothing under
+        `packages/vim-core/` or `tools/goldens/` changed this wave.
+      - `pnpm test:e2e` **8/8**, unchanged — none of the eight specs touches
+        Act III (button-name locators are matched by substring, and neither
+        "The Echo" nor "Automation" collides with a name any spec already
+        matches).
+- [x] **In the app** — both stages played in `pnpm dev` from a save seeded
+      through `act2-precision-objects`, entered from the select screen (Act 3
+      renders; The Echo open and Automation `[-] locked` until it is won), and
+      the editor exercised in `pnpm dev:editor`. Read off the DOM
+      (`p.hint`, `p.dialogue`, `.outcome`) after every resolved step:
+      - **The Echo at `verymagic`**, all 12 step boundaries. The hint at each
+        one is exactly the route's next step: `cwthe<Esc> (0/12)` at spawn,
+        `j`/`0`/`.` in turn, `u (10/12)` at the final buffer (not "solved",
+        because the win is not yet reached) and `<C-r> (11/12)` after the
+        undo. The beats fire on their ticks: `already-underway` on the first
+        fix, `four-times` at the final buffer, `look-back` on the `u`, and
+        `the-undo-boss` on the winning redo. The run ends
+        `17 keys, par 17 — exactly par · [ ] assisted (0 undo, 0 hint)`:
+        `verymagic` is never clean, and `0 undo` is the exemption.
+      - **The Echo, the case the all-of trigger exists for.** On retry, an
+        exploratory `u<C-r>` right after the first fix leaves the undo boss
+        unfired and unspent. The hint turns `j (1/12, off the route)`
+        (the redo parks the cursor at the change's start, 0:0, not the
+        route's 0:2) and re-converges after one `j` (`. (3/12)`). The rest of
+        the route fires `the-undo-boss` on the winning redo, `19 keys, par
+        17 — 2 over`.
+      - **Automation at `verymagic`**, all 17 step boundaries, correct
+        throughout, including inside the recording: `qq (1/17)` after
+        `mm`, `j (2/17)` after `qq`, `q (9/17)` before the closing `q`,
+        `@q (10/17)`, then three `@@`, then `` `m ``, `<C-o> (15/17)` and
+        `<C-i> (16/17)`. `the-macro-that-isnt-yours` fires on the first `@q`
+        and `said-once` on the last `@@`. The run wins on `<C-i>` at 24/24.
+        The browser delivered `<C-o>`/`<C-i>` without intercepting them.
+      - **Both at `magic`, by the shipped routes:** The Echo `17 keys, par 17 —
+        exactly par · [*] clean run` (the undo exemption holding in the real
+        runner) and Automation `24 keys, par 24 — exactly par · [*] clean run`.
+        Automation shows no `next stage`: it is the campaign's last stage until
+        Wave E. There were no console errors, and both wins persisted to the
+        save's `progress`.
+      - **The editor, authoring an all-of trigger.** `act3-echo.json` opens
+        "schema valid". Its two all-of beats render two "when" conditions,
+        its scalar beats one, and the export pane is byte-identical to the
+        shipped file (3916 bytes).
+        - Removing `the-undo-boss`'s `command-used` writes the scalar form
+          (canonical, still valid).
+        - Adding a condition back writes an array, and the blank default is
+          reported at its own path (`beats.3.on.1.entity`).
+        - Re-authoring it as `command-used ^<C-r>$` returns the export to the
+          shipped bytes exactly.
+
+        Nothing was saved; `cmp` confirms both stage files unchanged.
+      - **Browser-tool traps, measured** (Wave C found two; these are new):
+        - the key NAME `period` never reaches the runner, while the literal
+          `.` does; `D`, `@` and `` ` `` sent literally all land;
+        - the screenshot tool twice returned a stale canvas frame after a
+          win, so the DOM read is the record.
+
+        Both are harness artifacts.
+      - **Found and not fixed (runner layout, pre-existing):** whatever beat
+        is on screen when the outcome overlay appears renders beneath it,
+        dimmed and partly covered. The undo boss's three sentences, fired on
+        the winning tick itself, are the longest instance so far, but
+        Inventory's `two-copies` (also on the winning tick) and Precision
+        Objects' `hole-that-remembers` (on screen at its win) already did the
+        same. It is presentation in `runner.tsx`, not content.
+
 ---
 
-## Curriculum — 13 stages in 6 acts
+## Curriculum — 14 stages in 6 acts
 
 **`docs/curriculum.md` owns the reconciled table, and holds the only copy of it
 as of M5 Wave A.** The duplicate that lived here is gone: a checklist tracks, and
 should not own the reference data authoring reads on every stage. That file also
-carries what no copy of the table had — the per-skill Act I mapping, and the
-authoring conventions. Stage 12 is **split** there: the search/replace mechanics
-stay at 12, and `:w` acceptance becomes Stage 13.
+carries what no copy of the table had — the per-skill Act I and Act II mappings,
+and the authoring conventions. Stage 12 **splits twice** there: into 12a (Act
+IV) and 12b (Act V), and `:w` acceptance becomes its own Stage 13 — fourteen
+stages from a twelve-stage source, corrected here at M6 Wave C.
 
 - [ ] The spine is **operator + motion = action**. Shortcuts are revealed as
       *sugar after* the grammar lands — `x` is secretly `dl`, `D` is `d$`, `s`
@@ -4321,18 +4859,27 @@ stay at 12, and `:w` acceptance becomes Stage 13.
 
 **`docs/story-bible.md` owns each beat's premise and the voice it is written in.**
 The boxes below stay here, because which beats are authored is tracking state.
-One is authored, at M5 Wave B; the four beats that already shipped (two in
-`act1-word-power`, two in `act2-grammar-awakens`) are unnamed atmosphere, not
-these seven.
+Four are authored, at M5 Wave B, M6 Wave C and (both of Act III) M6 Wave D; the
+sixteen beats that have shipped alongside them (three in `act1-word-power`, two
+in `act2-grammar-awakens`, two in `act2-first-blood`, one in
+`act2-change-and-build`, two in `act2-inventory`, two in
+`act2-precision-objects`, three in `act3-echo`, one in `act3-automation`) are
+unnamed atmosphere, not these seven.
 
 - [x] **"hello, world"** (Act I, `i`) — procrastination. `act1-two-worlds`'s
       `hello-world` beat, M5 Wave B.
-- [ ] **"the word that isn't wrong"** (Act II, `c`) — perfectionism; the level is
-      *unsolvable* if you try to perfect everything
-- [ ] **"the undo boss"** (Act III, `u`/`<C-r>`) — rumination; you win by
-      pressing `<C-r>` deliberately, choosing acceptance
-- [ ] **"the macro that isn't yours"** (Act III, `q`/`@`) — habits are edited,
-      not fought
+- [x] **"the word that isn't wrong"** (Act II, `c`) — perfectionism; the level is
+      *unsolvable* if you try to perfect everything. `act2-change-and-build`'s
+      `the-word-that-isnt-wrong` beat, M6 Wave C.
+- [x] **"the undo boss"** (Act III, `u`/`<C-r>`) — rumination; you win by
+      pressing `<C-r>` deliberately, choosing acceptance. `act3-echo`'s
+      `the-undo-boss` beat, M6 Wave D — the beat that needed the all-of
+      trigger, since no single condition can say "this redo, and the buffer is
+      final."
+- [x] **"the macro that isn't yours"** (Act III, `q`/`@`) — habits are edited,
+      not fought. `act3-automation`'s `the-macro-that-isnt-yours` beat, M6
+      Wave D, the restrained version: fires on the macro's first RUN, with no
+      pre-seeded register.
 - [ ] **"someone else's handwriting"** (Act IV, `/`) — impostor syndrome
 - [ ] **"rewriting the sentence"** (Act V, `:s`) — resolved with the `/c` confirm
       flag, instance by instance; the game explicitly rejects blunt `:%s/`

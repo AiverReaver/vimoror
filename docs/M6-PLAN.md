@@ -125,6 +125,9 @@ resolved command's `shape` matches an authored pattern. A resolved command's
 `<C-r>`, `@a` and `:w<CR>` are all visible shapes. Because `win` requires ALL
 its conditions (`rules.ts:68`), `[buffer-equals X, command-used "<C-r>"]` means
 "reached X, and reached it by redo", which is exactly the undo boss.
+**[M6 Wave D correction: this solved the WIN, not the BEAT — `the-undo-boss`
+is a beat, and a beat's own `on` still took one condition until Wave D's
+all-of trigger. See `docs/CHECKLIST.md`'s Wave D block.]**
 
 What it touches, measured by grepping every exhaustive switch over
 `Condition['kind']`:
@@ -427,12 +430,90 @@ new cases added.
    settle convention 6 (stage 5's `i(`, see open calls). **Done when:**
    curriculum's per-skill table has an Act II section with every row covered,
    all five Act II stages complete in the app, and the gate is green.
+   **Done 2026-09-26.** Six content deviations from this paragraph, each
+   measured:
+   - **Stage 5 also gained and declares `D`**, not only stage 4's five keys, so
+     its row in the per-skill table reads *covered* rather than merely
+     "permitted, undeclared" — a one-key addition beyond what this bullet
+     specified, with no route change.
+   - **`recorder.test.ts`'s locked key moved to `<C-v>`, not merely "moved".**
+     `x` was the plan's own example of the key stage 5 would newly permit; the
+     replacement had to be a key no *Act II* stage permits at all, which ruled
+     out reusing another Act I key already spoken for elsewhere. `<C-v>` fits
+     and is unclaimed campaign-wide (no Act II stage teaches Paint Mode's key).
+   - **Convention 6 settled as recommended, not renegotiated**: stage 5's route
+     stays `di(G`; the table now states plainly that a text object may be the
+     motion inside "operator + motion" one stage before its own family, rather
+     than continuing to record the divergence as open.
+   - **Par optimality is not asserted from having been hand-played once — it is
+     measured**, by the scratchpad's `par-search.ts` (a uniform-cost search
+     over `vim-core`'s pure `step()`), and it is what found three of the four
+     content bypasses this wave closed before the stage files were frozen (a
+     fourth needed the same search widened to 2M states). This bullet's own
+     "Done when" said nothing about optimality; `docs/CHECKLIST.md`'s Wave C
+     block has the four bypasses and how each was found.
+   - **Inventory ships without `u`.** On an earlier revision, permitting it
+     (consistent with "Stage 5 gains stage 4's keys" as a pattern) let a
+     search find an 11-key paste-yank-undo win against the intended 14. The
+     shipped layout's reversed target order defeats that witness, but no
+     exhaustive search with `u` was run, and the stage does not teach undo,
+     so it stays locked; a mistaken put costs a retry, as on Two Worlds.
+   - **The First Blood hint ceiling is accepted, not fixed.** The shipped route
+     plays a `u`/`<C-r>` round trip that `hints.ts`'s last-match rule will never
+     recommend (the state after the redo equals the state before the undo), so
+     a player who skips the round trip finishes 2 under par with correct hints
+     throughout. Filed as found-and-not-fixed rather than reworked, because
+     `<C-r>` is deliberately reserved as a WIN condition for Act III's undo
+     boss and the round trip is how stage 4 teaches it without pre-empting that
+     boss.
+   Gate: 1855 → 1871 tests (35 files), `validate:stages` 8/8, goldens 1200
+   unchanged, E2E 8/8.
 4. **Wave D — Act III.** Stages 9 and 11; "the undo boss" (win on
    `<C-r>`, per fact 4) and "the macro that isn't yours" (the restrained
    version: fire on the macro's run, no pre-seeded register). **Done when:**
    Act III's rows are covered, the undo boss is **unwinnable without `<C-r>`**
    (a unit test plays the retype route and asserts no win), and hints on both
    stages are verified in the app rather than only in tests.
+   **Done 2026-09-26.** Designed and adversarially verified over four rounds
+   (`docs/CHECKLIST.md`'s Wave D block has the round-by-round record). Five
+   deviations from this paragraph, the first a code change and the rest content:
+   - **A one-condition beat trigger could not say "this redo, and the buffer is
+     final", so the user approved (asked mid-wave) letting a beat's `on` be an
+     ALL-OF array, exactly as `win` already is.** `schema.ts` gains
+     `beatTriggerSchema` (`beatConditions`, a canonical-form rule: a one-element
+     array is never written, `min(2)`), `rules.ts` extracts
+     `allConditionsHold` for both `win` and a beat, `session.ts`'s beat check
+     calls it, and the editor (`draft.ts`'s `triggerConditions`/
+     `triggerFromConditions`, `conditions-panel.tsx`) authors it through the
+     same `ConditionList` `win` already uses. This is the one place Wave D
+     touched code, not content — see the `Testing` section's note below.
+   - **`k` is permitted on both stages, taught by neither** — pure recovery. The
+     Echo has no other way back onto an overshot line once `u`/`<C-r>` only
+     jump to an earlier edit's own site; Automation has no way to recover a
+     late-set mark from a collapsed jumplist without it. A stage that permits
+     no undo or backward motion must still never strand navigation (curriculum
+     convention 15).
+   - **The Echo re-declares `u`/`<C-r>` in `teachesKeys`**, First Blood's own
+     keys, so its own taught route stays clean-reachable under the exemption
+     `isExemptUndo` reads (`scoring.ts`) — the same rule Wave C's stage 4
+     needed for itself, now needed a second time by the stage that WINS on a
+     redo.
+   - **Automation's gate carries no count digit `1`–`9`.** A counted replay
+     (`3@@`) folds the macro's four applications below par; the fix was
+     removing the digits, not locking `@`, since `@` is the stage's own lesson.
+   - **The shipped Automation route is a reordering the round-2 bypass hunter's
+     own exhaustive search (which started AFTER the recording closed) could not
+     see**, found by the round-2 engine/gate/hints lens instead: opening the
+     recording on line 0 with the body's `j` folded into it, rather than a
+     separate leading `j`, saves one key. Adopted as the shipped 24-key route
+     after a targeted search over the whole reordering class found nothing
+     cheaper.
+   Gate: 1882 → 1895 tests (35 files: +13 — the Wave D unit test this bullet's
+   done-line names, plus the dynamic per-stage sweeps picking up two new stage
+   files), `validate:stages` **10/10**, goldens 1200 unchanged, E2E 8/8. (1882,
+   not 1871, is the correct baseline here: the all-of trigger code change above
+   was gated on its own first, `docs/CHECKLIST.md`'s Wave D block has that
+   1871 → 1882 arithmetic.)
 5. **Wave E — Acts IV and V.** Stages 12a, 10 and 12b; "someone else's
    handwriting" and "rewriting the sentence". Stage 10's `<C-v>` route avoids
    `$`-blocks under `p` (fact 2). 12b's win is a selective `buffer-equals`, so a
@@ -467,6 +548,15 @@ fix).
 New unit surface is confined to Waves A and B. Content waves add no unit tests
 beyond the one Wave D names, because the sweeps in the hardcoded-consumers
 section already pick up every new file.
+
+**Honest correction: Wave D was not purely a content wave.** Its one code
+deviation — a beat's trigger gaining the all-of shape `win` already had — came
+with its own new unit surface, same as Waves A and B: `schema.ts` +3,
+`session.ts` +2, `draft.ts` +6, all mutation-checked (`docs/CHECKLIST.md`'s
+Wave D block). Those were gated in on their own before any Act III content
+existed. The retype-route test this section's first paragraph names is the
+only unit test Act III's *content* adds; it, too, is mutation-checked, against
+the shipped file rather than a fixture copy.
 
 ## "M6 done when"
 

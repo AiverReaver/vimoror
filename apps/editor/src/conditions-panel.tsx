@@ -24,6 +24,8 @@ import {
   listOf,
   removeAt,
   replaceAt,
+  triggerConditions,
+  triggerFromConditions,
   type ConditionKind,
   type DraftBeat,
   type DraftCondition,
@@ -202,7 +204,13 @@ export function ConditionsPanel({
               hint="required by the schema: Gentle Mode filters on this flag, so a forgotten one ships a startle to a player who asked for none"
               onChange={(startling) => edit({ startling })}
             />
-            <ConditionEditor condition={beat?.on} entityIds={entityIds} onChange={(on) => edit({ on })} />
+            <ConditionList
+              title="when"
+              note="ALL of these must hold on the same tick — one condition is the common case, add a second to require both together (e.g. the undo boss: reached the ending, AND reached it by redo)."
+              conditions={triggerConditions(beat?.on)}
+              entityIds={entityIds}
+              onChange={(next) => edit({ on: triggerFromConditions(next) })}
+            />
             <button type="button" onClick={() => setBeats(removeAt(beats, index))}>
               remove beat
             </button>

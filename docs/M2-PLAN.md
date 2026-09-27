@@ -335,8 +335,10 @@ whole layer sits between a deterministic engine and a replay test.
    - **"Triggers" and "story beats" are not two overlay items.** They collapse
      into ONE condition vocabulary shared by `win`, `lose` and a beat's `on`,
      because a trigger with no beat attached has nothing to do and a beat needs
-     exactly one condition to fire on. Positional conditions name an ENTITY
-     rather than carrying coordinates, which kills a whole drift class.
+     exactly one condition to fire on. [M6 Wave D correction: a beat's `on` can
+     also be an all-of array of two or more, the same rule `win` already had —
+     see `docs/CHECKLIST.md`'s Wave D block.] Positional conditions name an
+     ENTITY rather than carrying coordinates, which kills a whole drift class.
    - **`options` had to parse to a COMPLETE `EditorOptions`, not a partial** —
      `.partial()` types as `number | undefined` and will not spread onto
      `DEFAULT_OPTIONS` at all under `exactOptionalPropertyTypes`. A parsed stage
