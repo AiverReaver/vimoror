@@ -37,12 +37,18 @@
  * The cursor is NOT clipped here and must not be: `pipeline.ts` maps it through
  * `bufferPosToScreen` itself, so it travels in buffer space and a second
  * translation would double-count `topline`.
+ *
+ * A visual selection is painted here too (`paintSelection` below): it arrives
+ * in buffer space and is shifted by `topline` like an entity, except that the
+ * part of it above the frame is dropped rather than clamped.
  */
 
 import type { Pos } from '@vimorror/core';
 import type { Entity } from '@vimorror/game';
 import { stageCells } from '@vimorror/stage-view';
 import type { Camera, CellBuffer } from '@vimorror/render';
+
+import type { SelectionSpan } from './visual-selection.ts';
 
 /**
  * A floor, so a one-line stage is a terminal rather than a sliver, and a ceiling
@@ -137,11 +143,52 @@ export function shiftEntities(entities: readonly Entity[], topline: number): rea
   });
 }
 
+/**
+ * Inverts the selected cells: foreground and background swapped, character kept.
+ *
+ * An inversion rather than a hue, for the project's "never colour alone" rule —
+ * it is a change of luminance, the same spelling `stage-cells.ts` already uses
+ * for a selected entity — and rather than a tint, because `GlyphGrid` draws the
+ * cursor with a `difference` blend that goes invisible on a mid-grey cell. The
+ * swap turns the dark backgrounds into light ones (`TEXT_BG` into 201 per
+ * channel, nowhere near the 112..143 band), and `frame.test.ts` checks every
+ * colour it can produce.
+ *
+ * **A cell that is both selected and an entity is inverted from the entity's
+ * colours**, glyph kept: a selected goal is dark `*` on its bright green, not a
+ * grey cell with the goal gone. The swap is applied to whatever the cell already
+ * is, so the entity's marker survives the selection — the redundant cue the
+ * glyph exists to be — and the selection survives the entity's tint.
+ *
+ * Spans are buffer rows, shifted here by `topline`; a row above or below the
+ * frame is skipped and a column past the frame is clipped, so a selection that
+ * starts above the top still paints the part the player can see. Mutates and
+ * returns `cells`, which `stageCells` has just built fresh.
+ */
+function paintSelection(
+  cells: CellBuffer,
+  selection: readonly SelectionSpan[],
+  topline: number,
+): CellBuffer {
+  for (const { line, from, to } of selection) {
+    const row = line - topline;
+    if (row < 0 || row >= cells.height) continue;
+    for (let col = Math.max(0, from); col <= Math.min(to, cells.width - 1); col += 1) {
+      const at = row * cells.width + col;
+      const cell = cells.cells[at]!;
+      cells.cells[at] = { ...cell, fg: cell.bg, bg: cell.fg };
+    }
+  }
+  return cells;
+}
+
 /** The whole clip, in one call: what the runner hands to `renderer.draw`. */
 export function frameCells(
   lines: readonly string[],
   entities: readonly Entity[],
   camera: Camera,
+  selection: readonly SelectionSpan[] = [],
 ): CellBuffer {
-  return stageCells(viewportLines(lines, camera), shiftEntities(entities, camera.topline));
+  const cells = stageCells(viewportLines(lines, camera), shiftEntities(entities, camera.topline));
+  return paintSelection(cells, selection, camera.topline);
 }

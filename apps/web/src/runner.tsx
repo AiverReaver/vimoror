@@ -76,8 +76,10 @@ import { atlasScaleFor, CELL_H, CELL_W, getFontAtlas, keyTokenFor } from '@vimor
 import { useEffect, useRef, useState } from 'react';
 
 import { playStinger } from './audio.ts';
+import { confirmPrompt } from './confirm-prompt.ts';
 import { frameCells, frameGeometry, MIN_COLS, MIN_ROWS } from './frame.ts';
 import { commandText, shellCommandFor } from './shell-commands.ts';
+import { selectionLabel, visualSelection } from './visual-selection.ts';
 
 /** Why the stage ended, in the game's voice. `by` is the condition that fired,
  * so this is a lookup over `rules.ts`'s own vocabulary and never a guess. */
@@ -104,6 +106,10 @@ type RunView = {
   readonly mode: Mode;
   /** The mid-command ghost: what core is holding but has not resolved yet. */
   readonly ghost: string;
+  /** The `:s…c` question while a confirm session waits — a question, not something typed. */
+  readonly prompt: string | undefined;
+  /** The visual selection's size (`3 chars`, `4 lines`, `4x3`) — Vim's showcmd, worded. */
+  readonly selection: string | undefined;
   readonly keystrokes: number;
   /** A rejection, a refusal or a `:w` acknowledgement. Cleared by the next key. */
   readonly message: string | undefined;
@@ -114,16 +120,42 @@ type RunView = {
   readonly score: Score | undefined;
 };
 
-function viewOf(session: GameSession, previous?: RunView): RunView {
+// Exported for `runner-status.test.tsx`: the browser is the only other way to see either.
+export function viewOf(session: GameSession, previous?: RunView): RunView {
   return {
     mode: session.engine.mode,
     ghost: renderKeys(session.engine.pending.keyBuffer),
+    prompt: confirmPrompt(session.engine.state),
+    selection: selectionLabel(session.engine.state),
     keystrokes: session.keystrokes,
     message: undefined,
     beat: previous?.beat,
     outcome: session.outcome,
     score: undefined,
   };
+}
+
+/**
+ * The frame for the session as it stands: buffer, entities, and the live visual
+ * selection. The one place `frameCells` is called from, so the spawn, every key
+ * and a restored mid-visual snapshot cannot disagree about whether to paint it.
+ */
+export function frameOf(session: GameSession, camera: Camera): CellBuffer {
+  return frameCells(session.engine.lines, session.entities, camera, visualSelection(session.engine.state));
+}
+
+export function StatusLine({ view, par }: { readonly view: RunView | undefined; readonly par: number }) {
+  return (
+    <p className="status">
+      <span className="mode">{view?.mode ?? 'normal'}</span>
+      {' · '}
+      {view?.keystrokes ?? 0}/{par} keys
+      {view?.selection === undefined ? null : <span className="ghost"> · {view.selection}</span>}
+      {view?.ghost === undefined || view.ghost === '' ? null : <span className="ghost"> · typed: {view.ghost}</span>}
+      {view?.prompt === undefined ? null : <span className="ghost"> · {view.prompt}</span>}
+      {view?.message === undefined ? null : <span className="refused"> · {view.message}</span>}
+    </p>
+  );
 }
 
 export type RunnerProps = {
@@ -262,7 +294,7 @@ export function Runner({
     const camera: Camera = { topline: 0, height: geom.rows, width: geom.cols };
     sessionRef.current = session;
     cameraRef.current = camera;
-    cellsRef.current = frameCells(session.engine.lines, session.entities, camera);
+    cellsRef.current = frameOf(session, camera);
     setView(viewOf(session));
     setCrash(undefined);
     setDropped(droppedReason);
@@ -389,7 +421,7 @@ export function Runner({
       // Unconditionally, not on a "did anything change" test: any key can edit
       // the buffer, and a frame is a thousand cells that `diffCells` throws away
       // for free when nothing moved.
-      cellsRef.current = frameCells(session.engine.lines, session.entities, camera);
+      cellsRef.current = frameOf(session, camera);
 
       setView((previous) => {
         let next = viewOf(session, previous);
@@ -563,13 +595,7 @@ export function Runner({
         )}
       </div>
 
-      <p className="status">
-        <span className="mode">{view?.mode ?? 'normal'}</span>
-        {' · '}
-        {view?.keystrokes ?? 0}/{stage.par} keys
-        {view?.ghost === undefined || view.ghost === '' ? null : <span className="ghost"> · typed: {view.ghost}</span>}
-        {view?.message === undefined ? null : <span className="refused"> · {view.message}</span>}
-      </p>
+      <StatusLine view={view} par={stage.par} />
 
       <div className="run-actions">
         {hintPolicy === 'none' || decided ? null : (

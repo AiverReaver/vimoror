@@ -15,9 +15,11 @@
 
 import type { Camera } from '@vimorror/render';
 import type { Entity } from '@vimorror/game';
+import { ENTITY_SKIN, TEXT_BG, TEXT_FG } from '@vimorror/stage-view';
 import { describe, expect, it } from 'vitest';
 
 import { frameCells, frameGeometry, MAX_COLS, MAX_ROWS, MIN_COLS, MIN_ROWS, shiftEntities, viewportLines } from './frame.ts';
+import type { SelectionSpan } from './visual-selection.ts';
 
 const wall = (at: { line: number; col: number }, to?: { line: number; col: number }): Entity => ({
   id: 'w',
@@ -163,5 +165,114 @@ describe('frameCells draws entities where the player is looking', () => {
     const wider = frameCells(['w'.repeat(MIN_COLS + 25)], [], camera(0));
     expect([taller.width, taller.height]).toEqual([before.width, before.height]);
     expect([wider.width, wider.height]).toEqual([before.width, before.height]);
+  });
+});
+
+/**
+ * The selection paint. `visual-selection.test.ts` holds WHICH cells; this holds
+ * that they land on the right frame cells, inverted, and nothing else moves.
+ */
+describe('frameCells paints a selection as an inversion, where the player is looking', () => {
+  const buffer = Array.from({ length: 12 }, (_, i) => `line ${i}`);
+  const span = (line: number, from: number, to: number): SelectionSpan => ({ line, from, to });
+  const at = (cells: ReturnType<typeof frameCells>, row: number, col: number) => cells.cells[row * cells.width + col]!;
+  const inverted = (cell: { fg: string; bg: string }) => cell.fg === TEXT_BG && cell.bg === TEXT_FG;
+  const plain = (cell: { fg: string; bg: string }) => cell.fg === TEXT_FG && cell.bg === TEXT_BG;
+
+  it('swaps fg and bg on exactly the selected cells, and keeps their characters', () => {
+    const cells = frameCells(buffer, [], camera(0), [span(1, 1, 3)]);
+    for (let col = 0; col < 8; col += 1) {
+      expect(inverted(at(cells, 1, col))).toBe(col >= 1 && col <= 3);
+      expect(plain(at(cells, 1, col))).toBe(!(col >= 1 && col <= 3));
+    }
+    expect(at(cells, 1, 1).char).toBe('i');
+    // Neighbouring rows untouched.
+    expect(plain(at(cells, 0, 2))).toBe(true);
+    expect(plain(at(cells, 2, 2))).toBe(true);
+  });
+
+  it('is shifted by topline: buffer row 7 at topline 6 is frame row 1, not row 7', () => {
+    const cells = frameCells(buffer, [], camera(6), [span(7, 0, 3)]);
+    expect(inverted(at(cells, 1, 0))).toBe(true);
+    expect(inverted(at(cells, 1, 3))).toBe(true);
+    expect(plain(at(cells, 1, 4))).toBe(true);
+    // The unshifted row is a real row of this frame (7 < MIN_ROWS), so a missing
+    // shift would have painted something plausible there.
+    expect(plain(at(cells, 7, 0))).toBe(true);
+  });
+
+  it('paints the visible part of a selection that starts above the top', () => {
+    // Buffer rows 4-8, topline 6: rows 4-5 are above the frame and dropped, 6-8
+    // are frame rows 0-2. Nothing is clamped, so no stray row 0 is painted for 4-5.
+    const selection = [4, 5, 6, 7, 8].map((line) => span(line, 0, 5));
+    const cells = frameCells(buffer, [], camera(6), selection);
+    for (const row of [0, 1, 2]) expect(inverted(at(cells, row, 0))).toBe(true);
+    expect(plain(at(cells, 3, 0))).toBe(true);
+    expect(cells.cells.filter((c) => inverted(c)).length).toBe(3 * 6);
+  });
+
+  it('drops a row wholly above or below the frame without touching the cells', () => {
+    const cells = frameCells(buffer, [], camera(6, 4), [span(2, 0, 3), span(11, 0, 3)]);
+    expect(cells.cells.some((c) => inverted(c))).toBe(false);
+    expect(cells.cells).toHaveLength(cells.width * cells.height);
+  });
+
+  it('paints the frame’s first and last rows and drops the rows just outside it', () => {
+    // Camera rows 6..9. Row 10 is frame row 4, one past a four-row frame — an index
+    // off the end of the cell array, so painting it throws instead of drawing anywhere.
+    const cells = frameCells(buffer, [], camera(6, 4), [5, 6, 9, 10].map((line) => span(line, 0, 3)));
+    expect(cells.height).toBe(4);
+    expect([0, 1, 2, 3].map((row) => inverted(at(cells, row, 0)))).toEqual([true, false, false, true]);
+    expect(cells.cells).toHaveLength(cells.width * cells.height);
+  });
+
+  it('clips a span at the right edge of the frame', () => {
+    const cells = frameCells(['abc'], [], camera(0), [span(0, 1, MIN_COLS + 500)]);
+    expect(cells.cells).toHaveLength(cells.width * cells.height);
+    expect(inverted(at(cells, 0, cells.width - 1))).toBe(true);
+    expect(plain(at(cells, 1, 0))).toBe(true);
+  });
+
+  it('paints the end-of-line cell, which is one past the text', () => {
+    const cells = frameCells(['ab'], [], camera(0), [span(0, 0, 2)]);
+    expect([0, 1, 2].every((col) => inverted(at(cells, 0, col)))).toBe(true);
+    expect(plain(at(cells, 0, 3))).toBe(true);
+  });
+
+  it('inverts an entity cell from the entity’s own colours and keeps its glyph', () => {
+    const goal: Entity = { id: 'g', kind: 'goal', glyph: '*', at: { line: 7, col: 1 } };
+    const skin = ENTITY_SKIN.goal;
+    // Topline 6: the goal is on frame row 1, and the selection covers cols 0..2 of it.
+    const cells = frameCells(buffer, [goal], camera(6), [span(7, 0, 2)]);
+    expect(at(cells, 1, 1)).toMatchObject({ char: '*', fg: skin.bg, bg: skin.fg });
+    // Its unselected twin is the goal as drawn: bright on dark.
+    const bare = frameCells(buffer, [goal], camera(6));
+    expect(at(bare, 1, 1)).toMatchObject({ char: '*', fg: skin.fg, bg: skin.bg });
+    // And a selected plain cell beside it is the text inversion, not the goal's.
+    expect(inverted(at(cells, 1, 0))).toBe(true);
+  });
+
+  it('never turns a cell the colour the cursor’s difference blend cannot show', () => {
+    // GlyphGrid draws the cursor as `difference` against white, so a background
+    // with every channel near 127 is a cursor you cannot see. Whatever the
+    // inversion puts on a cell must stay out of that band on at least one channel.
+    const entities = (['goal', 'wall', 'threat', 'pickup'] as const).map(
+      (kind, i): Entity => ({ id: kind, kind, glyph: 'e', at: { line: 0, col: i } }),
+    );
+    const cells = frameCells(['abcd'], entities, camera(0), [span(0, 0, 5)]);
+    const backgrounds = [0, 1, 2, 3, 4].map((col) => at(cells, 0, col).bg);
+    expect(new Set(backgrounds).size).toBe(5);
+    for (const bg of backgrounds) {
+      const channels = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
+      expect(channels.some((c) => c < 112 || c > 143)).toBe(true);
+    }
+  });
+
+  it('leaves every cell as it was when nothing is selected, and never resizes the frame', () => {
+    const goal: Entity = { id: 'g', kind: 'goal', glyph: '*', at: { line: 1, col: 1 } };
+    const without = frameCells(buffer, [goal], camera(0));
+    expect(frameCells(buffer, [goal], camera(0), [])).toEqual(without);
+    const withSelection = frameCells(buffer, [goal], camera(0), [span(0, 0, 3), span(1, 0, 20)]);
+    expect([withSelection.width, withSelection.height]).toEqual([without.width, without.height]);
   });
 });

@@ -5050,6 +5050,20 @@ all its callers go through.
       1918 → 1921 (the three tests above); `pnpm validate:stages` 10/10;
       `pnpm test:e2e` 8/8.
 
+### Runner display — visual selection and `:s…c` prompt — **done** (2026-10-15)
+
+- [x] `visual-selection.ts`: the live selection as cells plus Vim's showcmd
+      size (`3 chars`, `4 lines`, `4x3`); `frame.ts` paints it by inverting
+      fg/bg, so it is luminance, never colour alone. Pinned to the engine by
+      yanking each selection and comparing the register with the painted cells.
+- [x] `confirm-prompt.ts`: the `replace with X (y/n/a/q/l)?` question while a
+      `:s…c` session waits, listing only the answers the stage's key policy
+      allows. Core's ghost is blank for the whole session, so the player
+      otherwise had no cue a y/n was wanted. Act V's confirm beat needs this.
+- [x] `runner.tsx`: `frameOf`, `StatusLine`, `viewOf` exported for
+      `runner-status.test.tsx` / `runner-selection.test.tsx`.
+- [x] **Gate:** `pnpm typecheck` clean; `pnpm test` 2066 passed.
+
 ---
 
 ## Curriculum — 14 stages in 6 acts
