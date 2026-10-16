@@ -678,5 +678,39 @@
       "error": "Vim(substitute):E486: Pattern not found: zzz",
       "curswant": 1
     }
+  },
+  {
+    "id": "subst/backslash-t-matches-a-tab",
+    "buffer": [
+      "a\tb\tt",
+      "tt"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": ":%s/\\t/-/g<CR>",
+    "groups": [
+      ":%s/\\t/-/g<CR>"
+    ],
+    "encodedKeys": ":%s/\\t/-/g\r",
+    "expect": {
+      "registers": {
+        "/": {
+          "type": "v",
+          "text": "\\t"
+        }
+      },
+      "buffer": [
+        "a-b-t",
+        "tt"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
   }
 ]

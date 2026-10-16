@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import { VimEngine } from './engine.ts';
 import { DEFAULT_OPTIONS } from './operators.ts';
+import { MAX_COUNT } from './state.ts';
 import type { ResolvedCommand } from './types.ts';
 
 /** An engine whose unnamed and "0 registers are seeded with 'a'. */
@@ -462,5 +463,35 @@ describe('undo and marks', () => {
     const restored = VimEngine.restore(JSON.parse(JSON.stringify(e.snapshot())));
     restored.feedKeys('u');
     expect(restored.state.marks['a']).toEqual({ line: 2, col: 0 });
+  });
+});
+
+describe('counts and escapes the oracle cannot drive', () => {
+  it('a huge count is capped instead of freezing or throwing', () => {
+    const e = new VimEngine(['one', 'two'], { line: 0, col: 0 });
+    e.feedKeys('yy');
+    e.feedKeys('999999999p');
+    expect(e.lines.length).toBe(2 + MAX_COUNT);
+    const c = new VimEngine(['x'], { line: 0, col: 0 });
+    c.feedKeys('yl');
+    expect(() => c.feedKeys('99999999999999p')).not.toThrow();
+    expect(c.lines[0]!.length).toBe(1 + MAX_COUNT);
+  });
+
+  it('operator count times motion count is capped too', () => {
+    const e = new VimEngine(['a'], { line: 0, col: 0 });
+    e.feedKeys('yy');
+    e.feedKeys('99999p');
+    e.feedKeys('u');
+    e.feedKeys('99999d99999d');
+    expect(e.lines.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('\\n in a pattern matches nothing rather than the letter n', () => {
+    const e = new VimEngine(['nnn', 'abc'], { line: 0, col: 0 });
+    e.feedKeys('/\\n');
+    const events = e.feedKeys('<CR>');
+    expect(e.cursor).toEqual({ line: 0, col: 0 });
+    expect(events.some((ev) => ev.type === 'InvalidCommand')).toBe(true);
   });
 });

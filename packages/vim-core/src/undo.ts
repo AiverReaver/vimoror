@@ -35,8 +35,13 @@ export type UndoNode = {
    * injected entry, a pre-marks save), which restores nothing.
    */
   readonly marks?: Marks;
-  /** Children in creation order; the last is the one redo follows. */
+  /** Children in creation order. */
   readonly children: readonly number[];
+  /**
+   * The child `<C-r>` re-applies — the branch last walked through, which is not
+   * always the newest (Vim's `curhead`). Absent means the newest child.
+   */
+  readonly redoTo?: number;
 };
 
 export type UndoState = {
@@ -94,6 +99,7 @@ export function undo(state: UndoState, marks: Marks): UndoStep | null {
   if (parent === undefined) return null;
   const nodes = new Map(state.nodes);
   const restored = swapMarks(nodes, node.id, marks, node.lines, parent.lines);
+  nodes.set(parent.id, { ...parent, redoTo: node.id });
   // The cursor returns to where the undone change began (Vim's uh_cursor).
   return { undo: { ...state, nodes, current: parent.id }, lines: parent.lines, cursor: node.changeStart, marks: restored };
 }
@@ -101,11 +107,12 @@ export function undo(state: UndoState, marks: Marks): UndoStep | null {
 export function redo(state: UndoState, marks: Marks): UndoStep | null {
   const node = state.nodes.get(state.current);
   if (node === undefined || node.children.length === 0) return null;
-  const childId = node.children[node.children.length - 1]!;
+  const childId = node.redoTo ?? node.children[node.children.length - 1]!;
   const child = state.nodes.get(childId);
   if (child === undefined) return null;
   const nodes = new Map(state.nodes);
   const restored = swapMarks(nodes, child.id, marks, node.lines, child.lines);
+  nodes.set(node.id, { ...node, redoTo: child.id });
   // Redo also lands where the re-applied change began, not where it ended.
   return { undo: { ...state, nodes, current: child.id }, lines: child.lines, cursor: child.changeStart, marks: restored };
 }
@@ -152,11 +159,15 @@ export function undoToSeq(state: UndoState, targetId: number, marks: Marks): Und
   let live = marks;
   for (const id of up) {
     const n = state.nodes.get(id)!;
-    live = swapMarks(nodes, id, live, n.lines, state.nodes.get(n.parent!)!.lines);
+    const parent = state.nodes.get(n.parent!)!;
+    live = swapMarks(nodes, id, live, n.lines, parent.lines);
+    nodes.set(parent.id, { ...nodes.get(parent.id)!, redoTo: id });
   }
   for (const id of downFromTarget.reverse()) {
     const n = state.nodes.get(id)!;
-    live = swapMarks(nodes, id, live, state.nodes.get(n.parent!)!.lines, n.lines);
+    const parent = state.nodes.get(n.parent!)!;
+    live = swapMarks(nodes, id, live, parent.lines, n.lines);
+    nodes.set(parent.id, { ...nodes.get(parent.id)!, redoTo: id });
   }
 
   let onPathFromCurrent = state.nodes.get(state.current);

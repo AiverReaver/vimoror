@@ -112,6 +112,19 @@ function translate(pattern: string): { source: string; forceCase: 'sensitive' | 
         i += 2;
         continue;
       }
+      // Control characters. `\n` is a line break, which a one-line matcher cannot
+      // see: it must match nothing rather than the letter n.
+      // ponytail: `\n` never matches; multi-line patterns need a joined-lines matcher.
+      if (next === 't' || next === 'r' || next === 'e' || next === 'b') {
+        out += { t: '\\t', r: '\\r', e: '\\x1b', b: '\\x08' }[next];
+        i += 2;
+        continue;
+      }
+      if (next === 'n') {
+        out += '(?!)';
+        i += 2;
+        continue;
+      }
       if (next === 'c') {
         forceCase = 'insensitive';
         i += 2;
@@ -166,6 +179,6 @@ export function compileVimPattern(pattern: string, opts: VimRegexOptions): RegEx
   const { source, forceCase } = translate(pattern);
   const caseInsensitive =
     forceCase === 'insensitive' ||
-    (forceCase !== 'sensitive' && opts.ignorecase && !(opts.smartcase && /[A-Z]/.test(pattern)));
+    (forceCase !== 'sensitive' && opts.ignorecase && !(opts.smartcase && /[A-Z]/.test(pattern.replace(/\\./g, ''))));
   return new RegExp(source, caseInsensitive ? 'gi' : 'g');
 }

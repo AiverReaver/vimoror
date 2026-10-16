@@ -168,3 +168,77 @@ cases:
     buffer: ['aaa', 'bbb']
     cursor: [1, 1]
     keys: ['x', ':d<CR>', '.']
+
+  # --- offsets relative to the cursor, and :m's two no-op destinations -------
+  # A leading `+`/`-` (or an omitted first address before a comma) is relative to
+  # the cursor line, which is what makes `:m-2` and `:m+1` the idiomatic
+  # move-up and move-down. A destination that leaves the buffer as it is — just
+  # above the range, or the range's own last line — is not E134: Vim moves the
+  # cursor to the range's last line and saves no undo entry.
+  - id: excmd/move-down-with-plus-offset
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [2, 1]
+    keys: ':m+1<CR>'
+
+  - id: excmd/move-up-with-minus-offset
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [3, 1]
+    keys: ':m-2<CR>'
+
+  - id: excmd/move-range-with-offset-destination
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [1, 1]
+    keys: ':1,2m+3<CR>'
+
+  - id: excmd/delete-plus-offset
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [2, 1]
+    keys: ':+1d<CR>'
+
+  - id: excmd/delete-minus-offset
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [3, 1]
+    keys: ':-1d<CR>'
+
+  - id: excmd/delete-omitted-first-address
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [2, 1]
+    keys: ':,+1d<CR>'
+
+  - id: excmd/delete-offset-range-both-sides
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [3, 1]
+    keys: ':-1,+1d<CR>'
+
+  - id: excmd/copy-with-minus-offset
+    buffer: ['one', 'two', 'three']
+    cursor: [3, 1]
+    keys: ':t-2<CR>'
+
+  - id: excmd/move-to-own-last-line-is-a-noop
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [1, 1]
+    keys: ':2,3m3<CR>'
+
+  - id: excmd/move-single-line-to-itself-is-a-noop
+    buffer: ['one', 'two', 'three']
+    cursor: [1, 1]
+    keys: ':2m2<CR>'
+
+  - id: excmd/move-to-just-above-range-is-a-noop
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [5, 1]
+    keys: ':3,4m2<CR>'
+
+  - id: excmd/move-noop-then-undo-burns-an-earlier-step
+    note: the no-op saves no undo entry, so u undoes the delete before it
+    buffer: ['one', 'two', 'three', 'four']
+    cursor: [1, 1]
+    keys: ['dd', ':2m2<CR>', 'u']
+
+  - id: excmd/move-still-errors-inside-the-range
+    note: dest 3 is inside 2,4 and is not its last line, so E134 still applies
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [1, 1]
+    expectError: true
+    keys: ':2,4m3<CR>'

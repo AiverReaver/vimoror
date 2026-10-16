@@ -920,5 +920,494 @@
       "error": "",
       "curswant": 1
     }
+  },
+  {
+    "id": "excmd/move-down-with-plus-offset",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      2,
+      1
+    ],
+    "keys": ":m+1<CR>",
+    "groups": [
+      ":m+1<CR>"
+    ],
+    "encodedKeys": ":m+1\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "one",
+        "three",
+        "two",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        3,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/move-up-with-minus-offset",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      3,
+      1
+    ],
+    "keys": ":m-2<CR>",
+    "groups": [
+      ":m-2<CR>"
+    ],
+    "encodedKeys": ":m-2\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "one",
+        "three",
+        "two",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/move-range-with-offset-destination",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": ":1,2m+3<CR>",
+    "groups": [
+      ":1,2m+3<CR>"
+    ],
+    "encodedKeys": ":1,2m+3\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "three",
+        "four",
+        "one",
+        "two",
+        "five"
+      ],
+      "cursor": [
+        4,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/delete-plus-offset",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      2,
+      1
+    ],
+    "keys": ":+1d<CR>",
+    "groups": [
+      ":+1d<CR>"
+    ],
+    "encodedKeys": ":+1d\r",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "three\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "three\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "two",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        3,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/delete-minus-offset",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      3,
+      1
+    ],
+    "keys": ":-1d<CR>",
+    "groups": [
+      ":-1d<CR>"
+    ],
+    "encodedKeys": ":-1d\r",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "two\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "two\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "three",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/delete-omitted-first-address",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      2,
+      1
+    ],
+    "keys": ":,+1d<CR>",
+    "groups": [
+      ":,+1d<CR>"
+    ],
+    "encodedKeys": ":,+1d\r",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "two\nthree\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "two\nthree\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/delete-offset-range-both-sides",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      3,
+      1
+    ],
+    "keys": ":-1,+1d<CR>",
+    "groups": [
+      ":-1,+1d<CR>"
+    ],
+    "encodedKeys": ":-1,+1d\r",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "two\nthree\nfour\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "two\nthree\nfour\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "five"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/copy-with-minus-offset",
+    "buffer": [
+      "one",
+      "two",
+      "three"
+    ],
+    "cursor": [
+      3,
+      1
+    ],
+    "keys": ":t-2<CR>",
+    "groups": [
+      ":t-2<CR>"
+    ],
+    "encodedKeys": ":t-2\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "one",
+        "three",
+        "two",
+        "three"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/move-to-own-last-line-is-a-noop",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": ":2,3m3<CR>",
+    "groups": [
+      ":2,3m3<CR>"
+    ],
+    "encodedKeys": ":2,3m3\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        3,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/move-single-line-to-itself-is-a-noop",
+    "buffer": [
+      "one",
+      "two",
+      "three"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": ":2m2<CR>",
+    "groups": [
+      ":2m2<CR>"
+    ],
+    "encodedKeys": ":2m2\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "one",
+        "two",
+        "three"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/move-to-just-above-range-is-a-noop",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      5,
+      1
+    ],
+    "keys": ":3,4m2<CR>",
+    "groups": [
+      ":3,4m2<CR>"
+    ],
+    "encodedKeys": ":3,4m2\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        4,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/move-noop-then-undo-burns-an-earlier-step",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "dd:2m2<CR>u",
+    "groups": [
+      "dd",
+      ":2m2<CR>",
+      "u"
+    ],
+    "note": "the no-op saves no undo entry, so u undoes the delete before it",
+    "encodedKeys": "dd:2m2\ru",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "one\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "one\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "two",
+        "three",
+        "four"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "excmd/move-still-errors-inside-the-range",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": ":2,4m3<CR>",
+    "groups": [
+      ":2,4m3<CR>"
+    ],
+    "note": "dest 3 is inside 2,4 and is not its last line, so E134 still applies",
+    "expectError": true,
+    "encodedKeys": ":2,4m3\r",
+    "expect": {
+      "registers": {},
+      "buffer": [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "Vim(move):E134: Cannot move a range of lines into itself",
+      "curswant": 1
+    }
   }
 ]

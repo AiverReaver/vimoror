@@ -83,3 +83,22 @@ cases:
     buffer: ['abcdef']
     cursor: [1, 1]
     keys: ['x', 'g-', 'g+', '.']
+
+  # --- redo follows the branch you left, not the newest one (review fix) -----
+  # Fork at the root: `x` (seq 1), undo, `~` (seq 2). `g-` walks back onto the
+  # seq-1 branch; `u` returns to the fork; `<C-r>` re-applies seq 1, the branch
+  # last walked, rather than the newest child.
+  - id: undotree/redo-follows-the-branch-last-walked
+    buffer: ['abc']
+    cursor: [1, 1]
+    keys: ['x', 'u', '~', 'g-', 'u', '<C-r>']
+
+  - id: undotree/redo-after-plain-undo-still-takes-newest
+    buffer: ['abc']
+    cursor: [1, 1]
+    keys: ['x', 'u', '~', 'u', '<C-r>']
+
+  - id: undotree/g-plus-then-undo-then-redo-returns-to-it
+    buffer: ['abc']
+    cursor: [1, 1]
+    keys: ['x', 'u', '~', 'g-', 'g-', 'g+', 'u', '<C-r>']

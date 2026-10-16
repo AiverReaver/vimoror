@@ -967,5 +967,78 @@
       "error": "",
       "curswant": 1
     }
+  },
+  {
+    "id": "search/backslash-t-finds-a-tab",
+    "buffer": [
+      "tab\there",
+      "ttt"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "/\\t<CR>",
+    "groups": [
+      "/\\t<CR>"
+    ],
+    "encodedKeys": "/\\t\r",
+    "expect": {
+      "registers": {
+        "/": {
+          "type": "v",
+          "text": "\\t"
+        }
+      },
+      "buffer": [
+        "tab\there",
+        "ttt"
+      ],
+      "cursor": [
+        1,
+        4
+      ],
+      "error": "",
+      "curswant": 8
+    }
+  },
+  {
+    "id": "search/smartcase-ignores-uppercase-in-a-class-escape",
+    "buffer": [
+      "x",
+      "zFOO"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "/\\Sfoo<CR>",
+    "groups": [
+      "/\\Sfoo<CR>"
+    ],
+    "options": [
+      "ignorecase",
+      "smartcase"
+    ],
+    "note": "\\S is not a typed capital, so smartcase still folds case",
+    "encodedKeys": "/\\Sfoo\r",
+    "expect": {
+      "registers": {
+        "/": {
+          "type": "v",
+          "text": "\\Sfoo"
+        }
+      },
+      "buffer": [
+        "x",
+        "zFOO"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
   }
 ]

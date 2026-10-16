@@ -140,3 +140,10 @@ cases:
     cursor: [1, 1]
     keys: ':s/zzz/Q/gc<CR>'
     expectError: true
+
+  # --- control-character escapes (review fix) --------------------------------
+  # `\t` is a tab, not the letter t.
+  - id: subst/backslash-t-matches-a-tab
+    buffer: ["a\tb\tt", "tt"]
+    cursor: [1, 1]
+    keys: ':%s/\t/-/g<CR>'

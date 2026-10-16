@@ -5089,6 +5089,33 @@ byte-identical).
       four, so nothing pins it.
 - [x] **Gate:** `pnpm typecheck` clean; `pnpm test` 2081 passed; 1213 goldens.
 
+### `vim-core` review fixes, part two — **done** (2026-10-16)
+
+The other six defects from the same read-through; 19 more goldens from real Vim
+(`goldens:verify` clean, every earlier golden byte-identical). 15 of the 19 fail
+without the fixes; the rest are controls.
+
+- [x] **`:m+1`, `:m-2`, `:+1d`, `:-1,.d`, `:,+2d`** were rejected. A leading
+      `+`/`-` is relative to the cursor line and an omitted first address
+      before a comma is the cursor line (`parseOneAddress`, `parseRange`).
+- [x] **`:m` to the range's own last line, or to just above it,** is a no-op in
+      Vim, not E134: the cursor lands on the range's last line and no undo
+      entry is saved. `applyMove` returns `noop`; `doExMove` only moves the
+      cursor. Moving into the middle of the range still errors.
+- [x] **`\t`, `\r`, `\e`, `\b` in a pattern** matched the plain letter. They
+      are tab, CR, ESC and backspace now. `\n` (a line break) cannot match in a
+      one-line matcher, so it matches nothing instead of the letter n.
+- [x] **smartcase** counted the letter after a backslash, so `\Sfoo` was
+      treated as typed uppercase and searched case-sensitively.
+- [x] **Redo took the newest child.** Nodes now remember the branch last walked
+      (`UndoNode.redoTo`, Vim's `curhead`), set by `u`, `<C-r>`, `g-` and `g+`.
+      Plain `u` then `<C-r>` still takes the newest.
+- [x] **Counts are capped at `MAX_COUNT` (99999).** `999999999p` froze the tab
+      and a huge charwise put threw `RangeError` out of `feed()`. Vim cannot
+      be the oracle for this, so `semantics.test.ts` pins it.
+- [x] **Gate:** `pnpm typecheck` clean; `pnpm test` 2103 passed; 1232 goldens;
+      `pnpm validate:stages` clean.
+
 ---
 
 ## Curriculum — 14 stages in 6 acts

@@ -62,6 +62,10 @@ function parseOneAddress(s: string, i: number, ctx: RangeContext): AddrResult | 
     while (j < s.length && /[0-9]/.test(s[j]!)) j += 1;
     line = Number.parseInt(s.slice(pos, j), 10) - 1;
     pos = j;
+  } else if (ch === '+' || ch === '-') {
+    // A leading offset is relative to the cursor line (`:+1d`, `:m-2`); the
+    // offset loop below consumes the sign.
+    line = ctx.cursor.line;
   } else if (ch === "'") {
     const name = s[pos + 1];
     if (name === undefined) return { error: 'invalid-range' };
@@ -102,7 +106,8 @@ export function parseRange(s: string, ctx: RangeContext): { readonly range: ExRa
     return { range: { first: 0, last: ctx.lastLine }, rest: s.slice(1) };
   }
 
-  const a = parseOneAddress(s, 0, ctx);
+  // `:,+2d` — an omitted first address is the cursor line.
+  const a = s[0] === ',' ? { line: ctx.cursor.line, pos: 0 } : parseOneAddress(s, 0, ctx);
   if (a === null) return { range: undefined, rest: s };
   if ('error' in a) return a;
 
@@ -198,16 +203,26 @@ export function parseCommand(cmdline: string, ctx: RangeContext): ExCommand | Ex
  * `$`, or to a line below the range, land in the right place.
  *
  * Returns `null` when `dest` falls inside `range` itself — Vim's E134, moving
- * lines into themselves.
+ * lines into themselves. The two destinations that leave the buffer as it is —
+ * just above the range and its own last line — are not errors: `do_move`
+ * returns early, moves the cursor to the range's last line and, since nothing
+ * changed, saves no undo entry. `noop` tells the caller to do the same.
  */
-export function applyMove(lines: Lines, range: ExRange, dest: number): { readonly lines: Lines; readonly cursor: Pos } | null {
-  if (dest >= range.first && dest <= range.last) return null;
+export function applyMove(
+  lines: Lines,
+  range: ExRange,
+  dest: number,
+): { readonly lines: Lines; readonly cursor: Pos; readonly noop: boolean } | null {
+  if (dest === range.first - 1 || dest === range.last) {
+    return { lines, cursor: { line: range.last, col: firstNonBlank(lines, range.last) }, noop: true };
+  }
+  if (dest >= range.first && dest < range.last) return null;
   const moved = lines.slice(range.first, range.last + 1);
   const rest = [...lines.slice(0, range.first), ...lines.slice(range.last + 1)];
   const insertAt = dest >= range.first ? dest + 1 - moved.length : dest + 1;
   const next = [...rest.slice(0, insertAt), ...moved, ...rest.slice(insertAt)];
   const landed = insertAt + moved.length - 1;
-  return { lines: next, cursor: { line: landed, col: firstNonBlank(next, landed) } };
+  return { lines: next, cursor: { line: landed, col: firstNonBlank(next, landed) }, noop: false };
 }
 
 /** `:t`/`:copy` — duplicate `range` right after `dest`. Unlike `:m`, `dest` may sit inside `range`. */

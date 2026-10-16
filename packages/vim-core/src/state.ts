@@ -266,11 +266,21 @@ function withCursor(state: EditorState, to: Pos, desiredCol?: number): StepResul
   };
 }
 
+/**
+ * No count is honoured past this. Vim bounds a count too, but its put and insert
+ * then just take a long time; here they run synchronously inside `feed()`, so
+ * `999999999p` would freeze the tab and `text.repeat` would throw out of the
+ * reducer. Nothing a stage can ask of a buffer this size needs more: motions
+ * already clamp to the buffer, and a repeat past this many is not a skill.
+ */
+export const MAX_COUNT = 99999;
+
 function countOf(pending: Pending): { count: number; hasCount: boolean } {
-  const a = pending.count === '' ? null : Number.parseInt(pending.count, 10);
-  const b = pending.operatorCount === '' ? null : Number.parseInt(pending.operatorCount, 10);
+  const digits = (s: string): number | null => (s === '' ? null : Math.min(MAX_COUNT, Number.parseInt(s, 10)));
+  const a = digits(pending.count);
+  const b = digits(pending.operatorCount);
   if (a === null && b === null) return { count: 1, hasCount: false };
-  return { count: (a ?? 1) * (b ?? 1), hasCount: true };
+  return { count: Math.min(MAX_COUNT, (a ?? 1) * (b ?? 1)), hasCount: true };
 }
 
 function isPolicyAllowed(policy: KeyPolicy | undefined, key: KeyToken): boolean {
@@ -2450,6 +2460,7 @@ function doExMove(state: EditorState, range: Ex.ExRange, argsText: string, keysS
   if ('error' in dest) return invalid(state, keysStr, dest.error);
   const r = Ex.applyMove(state.lines, range, dest.line);
   if (r === null) return invalid(state, keysStr, 'invalid-range');
+  if (r.noop) return withCursor(state, r.cursor);
   const changeStart = { line: Math.min(range.first, dest.line + 1), col: 0 };
   return {
     state: commit(state, r.lines, r.cursor, undefined, changeStart),

@@ -171,3 +171,16 @@ cases:
     buffer: ['alpha beta gamma']
     cursor: [1, 1]
     keys: 'v/gamma<CR>d'
+
+  # --- escapes in patterns (review fix) --------------------------------------
+  - id: search/backslash-t-finds-a-tab
+    buffer: ["tab\there", "ttt"]
+    cursor: [1, 1]
+    keys: '/\t<CR>'
+
+  - id: search/smartcase-ignores-uppercase-in-a-class-escape
+    note: "\\S is not a typed capital, so smartcase still folds case"
+    buffer: ['x', 'zFOO']
+    cursor: [1, 1]
+    keys: '/\Sfoo<CR>'
+    options: ['ignorecase', 'smartcase']

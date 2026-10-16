@@ -290,5 +290,129 @@
       "error": "",
       "curswant": 1
     }
+  },
+  {
+    "id": "undotree/redo-follows-the-branch-last-walked",
+    "buffer": [
+      "abc"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xu~g-u<C-r>",
+    "groups": [
+      "x",
+      "u",
+      "~",
+      "g-",
+      "u",
+      "<C-r>"
+    ],
+    "encodedKeys": "xu~g-u\u0012",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "bc"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "undotree/redo-after-plain-undo-still-takes-newest",
+    "buffer": [
+      "abc"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xu~u<C-r>",
+    "groups": [
+      "x",
+      "u",
+      "~",
+      "u",
+      "<C-r>"
+    ],
+    "encodedKeys": "xu~u\u0012",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "Abc"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "undotree/g-plus-then-undo-then-redo-returns-to-it",
+    "buffer": [
+      "abc"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "xu~g-g-g+u<C-r>",
+    "groups": [
+      "x",
+      "u",
+      "~",
+      "g-",
+      "g-",
+      "g+",
+      "u",
+      "<C-r>"
+    ],
+    "encodedKeys": "xu~g-g-g+u\u0012",
+    "expect": {
+      "registers": {
+        "\"": {
+          "type": "v",
+          "text": "a"
+        },
+        "-": {
+          "type": "v",
+          "text": "a"
+        }
+      },
+      "buffer": [
+        "bc"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
   }
 ]
