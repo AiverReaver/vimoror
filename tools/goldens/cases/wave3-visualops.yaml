@@ -314,3 +314,49 @@ cases:
     buffer: ['abc', 'def', 'ghi']
     cursor: [1, 1]
     keys: ['Vj<Esc>', 'gvd']
+
+  # --- blockwise D/C/X/Y/S/R (review fix) -----------------------------------
+  # In a block, `D` and `C` run to each row's own end of line and `X`/`Y` stay
+  # blockwise; only `S` and `R` force whole lines. Charwise and linewise
+  # selections make all six linewise, which is why the block is the exception.
+  - id: visualops/block-D-runs-to-end-of-line
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: '<C-v>jD'
+
+  - id: visualops/block-C-runs-to-end-of-line
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: '<C-v>jCX<Esc>'
+
+  - id: visualops/block-X-stays-blockwise
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: '<C-v>jlX'
+
+  - id: visualops/block-Y-stays-blockwise
+    note: the register is a block, so p drops it in as a rectangle
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: ['<C-v>jlY', '$p']
+
+  - id: visualops/block-S-is-linewise
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: '<C-v>jSX<Esc>'
+
+  - id: visualops/block-R-is-linewise
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: '<C-v>jRX<Esc>'
+
+  - id: visualops/charwise-D-is-linewise
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: 'vjD'
+
+  - id: visualops/block-I-line-break-abandons-replication
+    note: a typed line break leaves only the first row changed
+    buffer: ['abcd', 'efgh', 'ijkl']
+    cursor: [1, 3]
+    keys: '<C-v>jjIab<CR>cd<Esc>'

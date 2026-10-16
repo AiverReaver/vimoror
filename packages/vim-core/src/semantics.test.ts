@@ -441,3 +441,26 @@ describe('leaving visual mode (hand-verified against Vim 9.1, 2026-08-18)', () =
     expect(engine.lines).toEqual(['cd']);
   });
 });
+
+describe('undo and marks', () => {
+  const lines = ['one', 'two', 'three', 'four', 'five'];
+
+  it('g- and g+ carry marks across the same hops u and <C-r> would', () => {
+    const e = new VimEngine(lines, { line: 0, col: 0 });
+    e.feedKeys('jjma');
+    e.feedKeys('ggdd');
+    e.feedKeys('g-');
+    expect(e.state.marks['a']).toEqual({ line: 2, col: 0 });
+    e.feedKeys('g+');
+    expect(e.state.marks['a']).toEqual({ line: 1, col: 0 });
+  });
+
+  it('marks come back through a snapshot taken after an undo', () => {
+    const e = new VimEngine(lines, { line: 0, col: 0 });
+    e.feedKeys('jjma');
+    e.feedKeys('ggdd');
+    const restored = VimEngine.restore(JSON.parse(JSON.stringify(e.snapshot())));
+    restored.feedKeys('u');
+    expect(restored.state.marks['a']).toEqual({ line: 2, col: 0 });
+  });
+});

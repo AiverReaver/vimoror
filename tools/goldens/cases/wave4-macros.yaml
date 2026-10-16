@@ -136,3 +136,11 @@ cases:
     buffer: ['one two three four five six']
     cursor: [1, 1]
     keys: ['qadwq', '3@a']
+
+  # --- a macro that calls a macro, recorded over (review fix) ----------------
+  # The inner `@b` finishing must not switch replay off for the rest of `a`:
+  # `qd@aq` records the one `@a` the player typed, not the keys `a` then ran.
+  - id: macros/replay-inside-replay-is-not-recorded
+    buffer: ['abcdef', 'ghijkl', 'mnopqr']
+    cursor: [1, 1]
+    keys: ['qbxq', 'qa@bjxq', 'qd@aq', '@d']

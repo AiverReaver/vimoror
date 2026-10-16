@@ -279,3 +279,28 @@ cases:
     buffer: ['alpha', 'beta', 'gamma']
     cursor: [2, 2]
     keys: ['vma<Esc>', 'gg', '`a']
+
+  # --- undo puts marks back (review fix) -------------------------------------
+  # Vim saves the named marks with each undo entry and swaps them on every
+  # `u`/`<C-r>`, so undoing a delete returns a shifted or destroyed mark.
+  - id: marks/undo-restores-a-shifted-mark
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [1, 1]
+    keys: ['jjma', 'gg', 'dd', 'u', 'gg', "'a"]
+
+  - id: marks/undo-restores-a-destroyed-mark
+    note: the mark's own line was deleted; undo brings the line and the mark back
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [1, 1]
+    keys: ['jjma', 'dd', 'u', 'gg', "'a"]
+
+  - id: marks/redo-destroys-the-mark-again
+    buffer: ['one', 'two', 'three', 'four', 'five']
+    cursor: [1, 1]
+    expectError: true
+    keys: ['jjma', 'dd', 'u', '<C-r>', 'gg', "'a"]
+
+  - id: marks/undo-restores-mark-after-put
+    buffer: ['one', 'two', 'three']
+    cursor: [1, 1]
+    keys: ['jma', 'ggyyP', 'u', 'gg', "'a"]

@@ -1722,5 +1722,196 @@
       "error": "",
       "curswant": 2
     }
+  },
+  {
+    "id": "marks/undo-restores-a-shifted-mark",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "jjmaggddugg'a",
+    "groups": [
+      "jjma",
+      "gg",
+      "dd",
+      "u",
+      "gg",
+      "'a"
+    ],
+    "encodedKeys": "jjmaggddugg'a",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "one\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "one\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        3,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "marks/undo-restores-a-destroyed-mark",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "jjmaddugg'a",
+    "groups": [
+      "jjma",
+      "dd",
+      "u",
+      "gg",
+      "'a"
+    ],
+    "note": "the mark's own line was deleted; undo brings the line and the mark back",
+    "encodedKeys": "jjmaddugg'a",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "three\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "three\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        3,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "marks/redo-destroys-the-mark-again",
+    "buffer": [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "jjmaddu<C-r>gg'a",
+    "groups": [
+      "jjma",
+      "dd",
+      "u",
+      "<C-r>",
+      "gg",
+      "'a"
+    ],
+    "expectError": true,
+    "encodedKeys": "jjmaddu\u0012gg'a",
+    "expect": {
+      "registers": {
+        "1": {
+          "type": "V",
+          "text": "three\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "three\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "two",
+        "four",
+        "five"
+      ],
+      "cursor": [
+        1,
+        1
+      ],
+      "error": "Vim(call):E20: Mark not set",
+      "curswant": 1
+    }
+  },
+  {
+    "id": "marks/undo-restores-mark-after-put",
+    "buffer": [
+      "one",
+      "two",
+      "three"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "jmaggyyPugg'a",
+    "groups": [
+      "jma",
+      "ggyyP",
+      "u",
+      "gg",
+      "'a"
+    ],
+    "encodedKeys": "jmaggyyPugg'a",
+    "expect": {
+      "registers": {
+        "0": {
+          "type": "V",
+          "text": "one\n"
+        },
+        "\"": {
+          "type": "V",
+          "text": "one\n"
+        }
+      },
+      "buffer": [
+        "one",
+        "two",
+        "three"
+      ],
+      "cursor": [
+        2,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
   }
 ]

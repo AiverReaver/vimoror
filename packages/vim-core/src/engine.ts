@@ -275,7 +275,7 @@ export class VimEngine {
             }),
         lines,
         cursor,
-        undoState: pushUndo(s.undoState, lines, cursor, edit.start),
+        undoState: pushUndo(s.undoState, lines, cursor, edit.start, s.marks),
         pending: EMPTY_PENDING,
       };
     },
@@ -312,7 +312,7 @@ export class VimEngine {
     const at = clamp(s.lines, s.cursor, false);
     const undoState =
       midBlock && current !== undefined && !sameLines(current.lines, s.lines)
-        ? pushUndo(s.undoState, s.lines, at, at)
+        ? pushUndo(s.undoState, s.lines, at, at, s.insert?.marksBefore ?? s.marks)
         : s.undoState;
     return {
       lines: [...s.lines],

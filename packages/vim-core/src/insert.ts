@@ -11,6 +11,7 @@
  */
 
 import { applyEdit, lineAt, type Lines } from './buffer.ts';
+import type { Marks } from './marks.ts';
 import type { KeyToken, Pos } from './types.ts';
 import type { EditorOptions } from './operators.ts';
 
@@ -48,6 +49,8 @@ export type InsertSession = {
    * or rejoin rather than plainly deleting.
    */
   readonly replaced: readonly (string | null)[];
+  /** The named marks before the command began — what `u` puts back (see `UndoNode.marks`). */
+  readonly marksBefore: Marks;
   /**
    * A blockwise insert (`<C-v>c`, `<C-v>I`, `<C-v>A`): typing happens on the
    * first row only, and on `<Esc>` the typed text is replicated down the other

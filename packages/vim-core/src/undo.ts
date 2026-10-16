@@ -12,6 +12,7 @@
  */
 
 import type { Lines } from './buffer.ts';
+import { adjustMarks, lineShift, type Marks } from './marks.ts';
 import type { Pos } from './types.ts';
 
 export type UndoNode = {
@@ -26,6 +27,14 @@ export type UndoNode = {
    * it started, and redoing it does too.
    */
   readonly changeStart: Pos;
+  /**
+   * The named marks to put back when this node is crossed — Vim's `uh_namedm`.
+   * Holds the marks as they stood BEFORE the change on creation, and is swapped
+   * with the live marks on every `u`/`<C-r>`, so each direction restores what
+   * the other left. Absent on a node nothing recorded marks for (the root, an
+   * injected entry, a pre-marks save), which restores nothing.
+   */
+  readonly marks?: Marks;
   /** Children in creation order; the last is the one redo follows. */
   readonly children: readonly number[];
 };
@@ -42,13 +51,13 @@ export function initUndo(lines: Lines, cursor: Pos): UndoState {
 }
 
 /** Record a new state as a child of the current one. */
-export function pushUndo(state: UndoState, lines: Lines, cursor: Pos, changeStart: Pos): UndoState {
+export function pushUndo(state: UndoState, lines: Lines, cursor: Pos, changeStart: Pos, marks?: Marks): UndoState {
   const nodes = new Map(state.nodes);
   const parent = nodes.get(state.current);
   if (parent === undefined) return state;
 
   const id = state.nextId;
-  nodes.set(id, { id, parent: state.current, lines, cursor, changeStart, children: [] });
+  nodes.set(id, { id, parent: state.current, lines, cursor, changeStart, children: [], ...(marks === undefined ? {} : { marks }) });
   nodes.set(state.current, { ...parent, children: [...parent.children, id] });
   return { nodes, current: id, nextId: id + 1 };
 }
@@ -57,25 +66,48 @@ export type UndoStep = {
   readonly undo: UndoState;
   readonly lines: Lines;
   readonly cursor: Pos;
+  /** The live marks after the hop: the node's recorded marks laid over `current`. */
+  readonly marks: Marks;
 };
 
-export function undo(state: UndoState): UndoStep | null {
+/**
+ * Cross the change held by node `id`, going from buffer `from` to buffer `to`.
+ *
+ * Vim does two things here, in this order, and both are needed: `u_undoredo`
+ * runs `mark_adjust` over the lines it swaps — so a mark on a line the hop
+ * removes is destroyed and the marks below it shift — and then lays the saved
+ * `uh_namedm` over the result. The node keeps the live marks for the way back.
+ * A mark the node never recorded is left as the adjustment made it.
+ */
+function swapMarks(nodes: Map<number, UndoNode>, id: number, current: Marks, from: Lines, to: Lines): Marks {
+  const node = nodes.get(id)!;
+  nodes.set(id, { ...node, marks: current });
+  const shift = lineShift(from, to);
+  const adjusted = shift === null ? current : adjustMarks(current, shift);
+  return node.marks === undefined ? adjusted : { ...adjusted, ...node.marks };
+}
+
+export function undo(state: UndoState, marks: Marks): UndoStep | null {
   const node = state.nodes.get(state.current);
   if (node === undefined || node.parent === null) return null;
   const parent = state.nodes.get(node.parent);
   if (parent === undefined) return null;
+  const nodes = new Map(state.nodes);
+  const restored = swapMarks(nodes, node.id, marks, node.lines, parent.lines);
   // The cursor returns to where the undone change began (Vim's uh_cursor).
-  return { undo: { ...state, current: parent.id }, lines: parent.lines, cursor: node.changeStart };
+  return { undo: { ...state, nodes, current: parent.id }, lines: parent.lines, cursor: node.changeStart, marks: restored };
 }
 
-export function redo(state: UndoState): UndoStep | null {
+export function redo(state: UndoState, marks: Marks): UndoStep | null {
   const node = state.nodes.get(state.current);
   if (node === undefined || node.children.length === 0) return null;
   const childId = node.children[node.children.length - 1]!;
   const child = state.nodes.get(childId);
   if (child === undefined) return null;
+  const nodes = new Map(state.nodes);
+  const restored = swapMarks(nodes, child.id, marks, node.lines, child.lines);
   // Redo also lands where the re-applied change began, not where it ended.
-  return { undo: { ...state, current: child.id }, lines: child.lines, cursor: child.changeStart };
+  return { undo: { ...state, nodes, current: child.id }, lines: child.lines, cursor: child.changeStart, marks: restored };
 }
 
 /**
@@ -96,9 +128,36 @@ export function redo(state: UndoState): UndoStep | null {
  * makes a sibling-branch jump land at that branch's own start rather than
  * wherever the cursor happened to be on the branch you left.
  */
-export function undoToSeq(state: UndoState, targetId: number): UndoStep | null {
+export function undoToSeq(state: UndoState, targetId: number, marks: Marks): UndoStep | null {
   const target = state.nodes.get(targetId);
   if (target === undefined) return null;
+
+  // Marks cross every node on the real tree-walk: undo up to the common
+  // ancestor, then redo down to the target.
+  const up: number[] = [];
+  const downFromTarget: number[] = [];
+  const above = new Set<number>();
+  for (let n = state.nodes.get(targetId); n !== undefined; n = n.parent === null ? undefined : state.nodes.get(n.parent)) {
+    above.add(n.id);
+  }
+  let common: UndoNode | undefined = state.nodes.get(state.current);
+  while (common !== undefined && !above.has(common.id)) {
+    up.push(common.id);
+    common = common.parent === null ? undefined : state.nodes.get(common.parent);
+  }
+  for (let n: UndoNode | undefined = target; n !== undefined && n.id !== common?.id; n = n.parent === null ? undefined : state.nodes.get(n.parent)) {
+    downFromTarget.push(n.id);
+  }
+  const nodes = new Map(state.nodes);
+  let live = marks;
+  for (const id of up) {
+    const n = state.nodes.get(id)!;
+    live = swapMarks(nodes, id, live, n.lines, state.nodes.get(n.parent!)!.lines);
+  }
+  for (const id of downFromTarget.reverse()) {
+    const n = state.nodes.get(id)!;
+    live = swapMarks(nodes, id, live, state.nodes.get(n.parent!)!.lines, n.lines);
+  }
 
   let onPathFromCurrent = state.nodes.get(state.current);
   while (onPathFromCurrent !== undefined && onPathFromCurrent.parent !== target.id) {
@@ -106,5 +165,5 @@ export function undoToSeq(state: UndoState, targetId: number): UndoStep | null {
   }
   const cursor = onPathFromCurrent !== undefined ? onPathFromCurrent.changeStart : target.changeStart;
 
-  return { undo: { ...state, current: target.id }, lines: target.lines, cursor };
+  return { undo: { ...state, nodes, current: target.id }, lines: target.lines, cursor, marks: live };
 }

@@ -311,7 +311,7 @@ function commit(
     cursor: clamped,
     desiredCol: clamped.col,
     registers: registers ?? state.registers,
-    undoState: pushUndo(state.undoState, lines, clamped, changeStart ?? state.cursor),
+    undoState: pushUndo(state.undoState, lines, clamped, changeStart ?? state.cursor, state.marks),
     pending: EMPTY_PENDING,
   };
 }
@@ -1021,6 +1021,7 @@ function stepNormal(state: EditorState, key: KeyToken): StepResult {
         count,
         openLine: where,
         changeStart: state.cursor,
+        marksBefore: state.marks,
       });
       return {
         state: entered.state,
@@ -1221,6 +1222,7 @@ function runOperator(
       count: 1,
       fromChange: true,
       changeStart: opStart,
+      marksBefore: state.marks,
       ...(range.kind === 'blockwise'
         ? { blockRows: { firstLine: range.firstLine, lastLine: range.lastLine, col: range.startCol } }
         : {}),
@@ -1376,14 +1378,14 @@ function stepVisual(state: EditorState, key: KeyToken): StepResult {
     };
   };
 
-  const runOverSelection = (op: O.OperatorName, forceLinewise: boolean): StepResult => {
+  const runOverSelection = (op: O.OperatorName, forceLinewise: boolean, toEndOfLine = false): StepResult => {
     const range = forceLinewise
       ? ({
           kind: 'linewise',
           firstLine: Math.min(anchor.line, state.cursor.line),
           lastLine: Math.max(anchor.line, state.cursor.line),
         } as O.OperatorRange)
-      : selectionRange(state, anchor);
+      : selectionRange(toEndOfLine ? { ...state, desiredCol: MAX_COL } : state, anchor);
     // Leave visual mode BEFORE the operator runs, so the resulting state is a
     // normal-mode one and the operator's own cursor rules apply unchanged. The
     // explicit register has to survive that transition — `leaveVisual` clears
@@ -1640,7 +1642,14 @@ function stepVisual(state: EditorState, key: KeyToken): StepResult {
   if (key === 'p' || key === 'P') return visualPut(state, anchor, key === 'p');
 
   const lineOp = VISUAL_LINEWISE_OPERATORS[key];
-  if (lineOp !== undefined) return runOverSelection(lineOp, true);
+  if (lineOp !== undefined) {
+    // Vim's `v_visop`: in a BLOCK, `D`/`C` run to each row's own end of line and
+    // `X`/`Y` stay blockwise. Only `S`/`R` force whole lines there.
+    if (state.mode === 'visual-block' && key !== 'S' && key !== 'R') {
+      return runOverSelection(lineOp, false, key === 'D' || key === 'C');
+    }
+    return runOverSelection(lineOp, true);
+  }
 
   const op = VISUAL_OPERATORS[key];
   if (op !== undefined) return runOverSelection(op, false);
@@ -1879,6 +1888,11 @@ type EnterInsert = {
   readonly changeStart: Pos;
   /** A blockwise change replicates what is typed down the rest of the block. */
   readonly blockRows?: NonNullable<I.InsertSession['blockRows']>;
+  /**
+   * The marks as they stood before the command began, for callers that have
+   * already shifted them (`o`, a change's delete half). Defaults to `state.marks`.
+   */
+  readonly marksBefore?: K.Marks;
 };
 
 function enterInsert(state: EditorState, opts: EnterInsert): StepResult {
@@ -1902,6 +1916,7 @@ function enterInsert(state: EditorState, opts: EnterInsert): StepResult {
         changeStart: clamp(state.lines, opts.changeStart, true),
         replaced: [],
         blockRows: opts.blockRows,
+        marksBefore: opts.marksBefore ?? state.marks,
       },
     },
     events: [{ type: 'ModeChanged', from: state.mode, to: mode }],
@@ -2040,7 +2055,9 @@ function finishInsert(state: EditorState, session: I.InsertSession): StepResult 
     const typed = lineAt(lines, block.firstLine).slice(block.col, cursor.col);
     // A typed line break abandons replication entirely — only the first row
     // gets it, which is why `<C-v>I` with a `<CR>` in it looks like it broke.
-    if (typed !== '' && !typed.includes('\n')) {
+    // It leaves the cursor on a later line, so that is what gives it away: the
+    // text before the break is not what was typed on the block's own row.
+    if (typed !== '' && cursor.line === block.firstLine) {
       if (block.landCol !== undefined) landAt = { line: block.firstLine, col: block.landCol };
       const next = [...lines];
       for (let l = block.firstLine + 1; l <= Math.min(block.lastLine, lastLine(next)); l += 1) {
@@ -2083,7 +2100,7 @@ function finishInsert(state: EditorState, session: I.InsertSession): StepResult 
       mode: 'normal',
       insert: undefined,
       pending: EMPTY_PENDING,
-      undoState: mintsUndo ? pushUndo(state.undoState, lines, landed, session.changeStart) : state.undoState,
+      undoState: mintsUndo ? pushUndo(state.undoState, lines, landed, session.changeStart, session.marksBefore) : state.undoState,
     },
     events: [{ type: 'ModeChanged', from: state.mode, to: 'normal' }, bufferChanged(0, lastLine(lines))],
   };
@@ -2399,7 +2416,9 @@ function doMacroReplay(state: EditorState, regKey: string, count: number, keysSt
     }
   }
 
-  return { state: { ...s, macroReplaying: false, macroDepth: state.macroDepth, pending: EMPTY_PENDING }, events };
+  // Restored, not cleared: this replay may itself be nested inside another `@`, and
+  // the outer one is still feeding keys that must not reach a live `q` recording.
+  return { state: { ...s, macroReplaying: state.macroReplaying, macroDepth: state.macroDepth, pending: EMPTY_PENDING }, events };
 }
 
 // --- ex commands --------------------------------------------------------------
@@ -2817,7 +2836,7 @@ function doExGlobal(state: EditorState, range: Ex.ExRange, invert: boolean, args
       ...cur,
       cursor: finalCursor,
       desiredCol: finalCursor.col,
-      undoState: pushUndo(withPattern.undoState, cur.lines, finalCursor, changeStart),
+      undoState: pushUndo(withPattern.undoState, cur.lines, finalCursor, changeStart, withPattern.marks),
       inGlobal: false,
       pending: EMPTY_PENDING,
     },
@@ -2965,20 +2984,22 @@ function undoRedoCount(
   state: EditorState,
   count: number,
   keysStr: string,
-  hop: (u: UndoState) => UndoStep | null,
+  hop: (u: UndoState, marks: K.Marks) => UndoStep | null,
   failReason: 'nothing-to-undo' | 'nothing-to-redo',
 ): StepResult {
   let undoState = state.undoState;
   let lines = state.lines;
   let cursor = state.cursor;
+  let marks = state.marks;
   let hops = 0;
 
   for (let i = 0; i < count; i += 1) {
-    const stepped = hop(undoState);
+    const stepped = hop(undoState, marks);
     if (stepped === null) break;
     undoState = stepped.undo;
     lines = stepped.lines;
     cursor = stepped.cursor;
+    marks = stepped.marks;
     hops += 1;
   }
 
@@ -2991,6 +3012,7 @@ function undoRedoCount(
     cursor: clamped,
     desiredCol: clamped.col,
     undoState,
+    marks,
     pending: EMPTY_PENDING,
   };
   const events: EngineEvent[] = [bufferChanged(0, lastLine(lines))];
@@ -3013,7 +3035,7 @@ function doRedo(state: EditorState, count: number, keysStr: string): StepResult 
 
 function doUndoSeq(state: EditorState, delta: number, keysStr: string): StepResult {
   const targetId = state.undoState.current + delta;
-  const stepped = undoToSeq(state.undoState, targetId);
+  const stepped = undoToSeq(state.undoState, targetId, state.marks);
   if (stepped === null) return invalid(state, keysStr, delta < 0 ? 'nothing-to-undo' : 'nothing-to-redo');
   const cursor = clamp(stepped.lines, stepped.cursor, false);
   return {
@@ -3023,6 +3045,7 @@ function doUndoSeq(state: EditorState, delta: number, keysStr: string): StepResu
       cursor,
       desiredCol: cursor.col,
       undoState: stepped.undo,
+      marks: stepped.marks,
       pending: EMPTY_PENDING,
     },
     events: [bufferChanged(0, lastLine(stepped.lines))],

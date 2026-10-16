@@ -706,5 +706,60 @@
       "error": "",
       "curswant": 1
     }
+  },
+  {
+    "id": "macros/replay-inside-replay-is-not-recorded",
+    "buffer": [
+      "abcdef",
+      "ghijkl",
+      "mnopqr"
+    ],
+    "cursor": [
+      1,
+      1
+    ],
+    "keys": "qbxqqa@bjxqqd@aq@d",
+    "groups": [
+      "qbxq",
+      "qa@bjxq",
+      "qd@aq",
+      "@d"
+    ],
+    "encodedKeys": "qbxqqa@bjxqqd@aq@d",
+    "expect": {
+      "registers": {
+        "a": {
+          "type": "v",
+          "text": "@bjx"
+        },
+        "\"": {
+          "type": "v",
+          "text": "n"
+        },
+        "d": {
+          "type": "v",
+          "text": "@a"
+        },
+        "b": {
+          "type": "v",
+          "text": "x"
+        },
+        "-": {
+          "type": "v",
+          "text": "n"
+        }
+      },
+      "buffer": [
+        "cdef",
+        "ijkl",
+        "opqr"
+      ],
+      "cursor": [
+        3,
+        1
+      ],
+      "error": "",
+      "curswant": 1
+    }
   }
 ]
