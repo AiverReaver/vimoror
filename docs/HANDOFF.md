@@ -665,6 +665,20 @@ purpose, and it is the third root edit past what done-when 7 lists.
 
 ## What comes next
 
+**M6 Wave E (Acts IV–V) is done as of 2026-11-07**: three stages, 13 in the
+campaign, 2123 tests. `docs/CHECKLIST.md`'s Wave E block has the detail. One
+tool fix there matters to earlier waves: `tools/par-search.ts` used to return
+the first goal it generated, which is wrong once a move types several keys (a
+word, a `/` or `:` line). Re-run the same day on every stage that types (Two
+Worlds, Change & Build, Precision Objects, The Echo, Automation): no new
+bypass. Automation's first edit reads "CHEAPER" (`jwwwhD`) only because a local
+search drops the `mm`/`qq` setup that later edits need, which is convention
+18's known blind spot.
+
+**`docs/REMAINING.md` (2026-10-24) is the one-page roll-up of everything still
+open** — M6 Waves E–G, the proposed M7 horror layer, and the standing debts —
+re-verified against source and the gate on that date.
+
 **M4 (`apps/web`) is DONE as of 2026-08-20** — all five waves A–E against
 `docs/M4-PLAN.md`, and all seven of its "M4 done when" criteria swept explicitly
 in `docs/CHECKLIST.md`. The fourth package exists, the app's walls stand up, the

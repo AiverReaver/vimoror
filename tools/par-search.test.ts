@@ -80,4 +80,44 @@ describe('searchStage', () => {
   it('reports a truncated search as a lower bound, not as "no route"', () => {
     expect(searchStage(wasteful, 1).global).toEqual({ kind: 'truncated', at: 1 });
   });
+
+  it('types a search pattern as one move, trying its substrings, so a shorter pattern is found', () => {
+    // The solution types `/xb`; `/x` reaches the same goal one key sooner.
+    // Searched key by key, a `{printable}` gate would explode — so a pattern
+    // is one move, and the candidates are the solution's own patterns, their
+    // substrings, and the buffer's short runs of permitted keys.
+    const report = searchStage(
+      parseStage({
+        id: 'pattern',
+        act: 4,
+        title: 'Pattern',
+        buffer: ['xa xb'],
+        entities: [{ id: 'goal', kind: 'goal', at: { line: 0, col: 3 }, glyph: 'X', label: 'the goal' }],
+        allowedKeys: ['/', 'xb', '<CR>'],
+        par: 4,
+        solution: '/xb<CR>',
+        win: [{ kind: 'cursor-on', entity: 'goal' }],
+      }),
+    );
+    expect([...report.lines.search].sort()).toEqual(['b', 'x', 'xb']);
+    expect(report.lines.ex).toEqual([]);
+    expect(report.global).toEqual({ kind: 'found', cost: 3, route: '/x<CR>' });
+  });
+
+  it('types an ex line whole, never key by key', () => {
+    const report = searchStage(
+      parseStage({
+        id: 'ex-line',
+        act: 5,
+        title: 'Ex Line',
+        buffer: ['a', 'b'],
+        allowedKeys: [':', 'd', '<CR>'],
+        par: 3,
+        solution: ':d<CR>',
+        win: [{ kind: 'buffer-equals', lines: ['b'] }],
+      }),
+    );
+    expect(report.lines).toEqual({ search: [], ex: ['d'] });
+    expect(report.global).toEqual({ kind: 'found', cost: 2, route: 'dd' });
+  });
 });

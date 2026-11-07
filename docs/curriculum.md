@@ -35,8 +35,8 @@ reads.
 | **I — The Cold Buffer** | 1 Two Worlds · 2 Four Directions · 3 Word Power | modes, `Esc`, `i o O` · `hjkl 0 ^ $ gg G` + counts · `w b e W B E f F t T ; ,` | all three ship, and **the row is closed** — stage 1 at M5 Wave B, stages 2–3 at Wave C — see below |
 | **II — The Deletions** | 4 First Blood · 5 The Grammar Awakens · 6 Change & Build · 7 Inventory · 8 Precision Objects | `x X r u C-r` · `d` + composition, `dd D` · `c C s S a I A R` · `y p P`, registers · text objects, `%` | all five ship, and **the row is closed** — `act2-grammar-awakens` at M2, `act2-first-blood`, `act2-change-and-build`, `act2-inventory` and `act2-precision-objects` at M6 Wave C — see below |
 | **III — The Recursion** | 9 The Echo · 11 Automation | `.` dot-repeat · `q @ @@`, marks, `C-o C-i` | both ship, and **the row is closed** — `act3-echo` and `act3-automation` at M6 Wave D — see below |
-| **IV — The Search** | 12a | `/ ? n N * #` | nothing authored |
-| **V — The Rewrite** | 10 Paint Mode · 12b | `v V C-v` · `:s`, ranges, `:g` `:v` | nothing authored |
+| **IV — The Search** | 12a Other Hands | `/ ? n N * #` | ships, and **the row is closed** — `act4-handwriting` at M6 Wave E — see below |
+| **V — The Rewrite** | 10 Paint Mode · 12b The Same Sentence | `v V C-v` · `:s`, ranges, `:g` `:v` | both ship, and **the row is closed** — `act5-paint-mode` and `act5-rewrite` at M6 Wave E — see below |
 | **VI — Write and Quit** | 13 The File, Saved | buffers, `:w`, `ZZ` / `ZQ` | nothing authored |
 
 **The spine is operator + motion = action.** Shortcuts are revealed as *sugar
@@ -177,6 +177,38 @@ Two things this measurement is worth reading precisely:
   Automation's mark always sits at column 0, so they are indistinguishable in
   play and only `` ` `` is pressed. The same pattern Act I's table already
   accepted for `F`/`T` and Act II's for `dd`/`D`/`S`.
+
+## Acts IV and V, skill by skill
+
+Measured 2026-11-07 against the three stage files as they ship at M6 Wave E,
+the same method as the tables above: expand each `teachesKeys` through
+`expandKeySpecs`, check it against `allowedKeys` and against the tokenized
+`solution`. Every row reads *covered*.
+
+| Skill | Stage | Declared taught by | Permitted by | Pressed by the shipped solution | Status |
+|---|---|---|---|---|---|
+| `?` | 12a Other Hands | `act4-handwriting` (`/?`) | yes | yes (`?,<CR>`) | covered — par-search: required, 6 keys without it |
+| `/` | 12a Other Hands | `act4-handwriting` (`/?`) | yes | no — declared-only, the forward twin | covered |
+| `n` | 12a Other Hands | `act4-handwriting` (`nN`) | yes | yes | covered |
+| `N` | 12a Other Hands | `act4-handwriting` (`nN`) | yes | no — declared-only | covered |
+| `*` | 12a Other Hands | `act4-handwriting` (`*#`) | yes | yes (final key) | covered |
+| `#` | 12a Other Hands | `act4-handwriting` (`*#`) | yes | no — declared-only, an equal-cost alternative | covered |
+| `v` | 10 Paint Mode | `act5-paint-mode` (`v`) | yes | yes (`vwe~`) | covered |
+| `V` | 10 Paint Mode | `act5-paint-mode` (`V`) | yes | yes (`Vj~`) | covered |
+| `<C-v>` | 10 Paint Mode | `act5-paint-mode` (`<C-v>`) | yes | yes (`<C-v>jjjld`) | covered |
+| `:s` | 12b The Same Sentence | `act5-rewrite` (`:s`) | yes | yes (inside `:g`) | covered |
+| ranges | 12b The Same Sentence | `act5-rewrite` (`:s`, `g`, `v`) | yes, `%` too | `:g`/`:v` select the range | covered — a `:g`/`:v` pattern is the range here; `%` is permitted so the blunt `:%s` can be tried and answered |
+| `:g` | 12b The Same Sentence | `act5-rewrite` (`g`) | yes | yes | covered |
+| `:v` | 12b The Same Sentence | `act5-rewrite` (`v`) | yes | yes (`:v/ /d`) | covered |
+
+Two things worth reading precisely:
+
+- **`v` is claimed twice at keystroke level.** Paint Mode's `v` is the visual
+  key and The Same Sentence's `v` is the `:v` command letter. Convention 1
+  reads "claimed by exactly one stage" per row, and these are two rows.
+- **No row here is a numeric range.** 12b's gate has no digits, because a
+  digit range (`:2,4s`) would let a player pick lines by number instead of by
+  what they say, and that is the lesson. `:g`/`:v` are Vim's pattern ranges.
 
 ## Conventions
 
@@ -380,6 +412,29 @@ Decided once here rather than per stage.
     exactly this reason: its own taught route ends on a redo, and without the
     re-declaration the stage that teaches "win by choosing `<C-r>`" could never
     itself be won cleanly.
+
+20. **A search stage gates the pattern's characters, and that is its whole
+    puzzle.** The gate is mode-blind (convention 7), so every character a
+    pattern needs is also a normal-mode command. `<CR>` is a line motion.
+    Letters bring `j`/`k`/`w`/`G` and the insert keys. Other Hands permits
+    exactly `,` beyond the search keys and `<CR>`, so the typable patterns are
+    `,` and `n`, and a word with neither is reachable only by `*`/`#`. A
+    player who types the word they can see gets the rejection line. That is
+    the same ceiling convention 10 records for `f`, and the hint names the
+    route.
+21. **An ex stage's gate is its command lines' characters, so the author
+    picks the words.** Every letter in `:g/^y/s/alway/sometime` is also a
+    normal command. 12b was checked letter by letter for the cheap normal
+    route (`<CR>`/`gg`/`dd` for the scribbles, `de` plus typing for the
+    words), and both cost more than the ex line. A stage whose target
+    selection a `:%s` context pattern could make (one character of difference
+    before the word) does not need `:g` at all, so 12b's `you:` and `them:`
+    lines are word for word the same after the prefix.
+22. **A substitution stage's win must be one that "global" breaks.** A
+    lowercase-only edit cannot punish selecting too much, so Paint Mode
+    toggles with `~`. The same goes for `buffer-equals` in 12b: the `them:`
+    lines are inside the target unchanged, so any route that touches them
+    loses the win, not only the blunt one.
 
 ## Where the stage format is defined
 

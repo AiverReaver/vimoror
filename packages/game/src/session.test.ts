@@ -1383,3 +1383,38 @@ describe('M6 Wave B — cross-track interactions', () => {
     });
   });
 });
+
+describe('act5-rewrite, SHIPPED: a blunt :%s cannot win (M6 Wave E done-line)', () => {
+  /**
+   * Loaded from `content/stages/act5-rewrite.json` itself, like the undo boss
+   * above. The win is a SELECTIVE `buffer-equals`: the `you:` lines soften and
+   * the `them:` lines keep `always`, so a substitution over every line can
+   * never reach it, and `rewriting-the-sentence` names that as false.
+   */
+  const rewrite = () => loadStage('act5-rewrite.json');
+  const winLines = () => rewrite().win.find((c) => c.kind === 'buffer-equals')?.lines;
+
+  it('the shipped solution wins at par', () => {
+    const session = new GameSession(rewrite());
+    session.feedKeys(rewrite().solution);
+    expect(session.outcome).toEqual({ status: 'won' });
+    expect(session.keystrokes).toBe(rewrite().par);
+  });
+
+  it('a blunt :%s softens their lines too, fires the named beat, and never wins', () => {
+    const session = new GameSession(rewrite());
+    const events = session.feedKeys(':%s/always/sometimes/g<CR>');
+    expect(ofType(events, 'BeatFired').map((e) => e.beat.id)).toEqual(['rewriting-the-sentence']);
+    const rest = session.feedKeys(':v/ /d<CR>');
+    expect(ofType(rest, 'BeatFired').map((e) => e.beat.id)).toEqual(['kinder-and-untrue']);
+    expect(session.engine.lines).not.toEqual(winLines());
+    expect(session.outcome).toEqual({ status: 'playing' });
+  });
+
+  it('the /c route, answered instance by instance, wins', () => {
+    const session = new GameSession(rewrite());
+    const events = session.feedKeys(':%s/always/sometimes/gc<CR>ynyny:v/ /d<CR>');
+    expect(session.outcome).toEqual({ status: 'won' });
+    expect(ofType(events, 'BeatFired').map((e) => e.beat.id)).toEqual(['only-yours']);
+  });
+});

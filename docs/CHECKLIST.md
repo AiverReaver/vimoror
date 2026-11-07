@@ -4022,7 +4022,8 @@ for refusing a Zod mirror of `EngineSnapshot`.
 ## M6 — Acts II–VI
 
 **`docs/M6-PLAN.md` is the decomposed build plan** (written 2026-09-25; **Waves
-A–D done 2026-09-26**, plus a Wave B hint follow-up; E–G not started) — ten
+A–D done 2026-09-26**, plus a Wave B hint follow-up; **Wave E done
+2026-11-07**; F–G not started) — ten
 facts verified against source,
 seven waves A–G, and a done-line.
 Three facts change the milestone's shape: the curriculum table has **fourteen**
@@ -4033,9 +4034,9 @@ undo and macro stages Acts II–III teach. So M6 opens with two code waves (engi
 debts, game-layer debts) before any content. The horror layer (director caller)
 is out of scope and proposed as M7.
 
-- [ ] Remaining stages authored — **Acts II and III done** (Wave C's four Act
+- [ ] Remaining stages authored — **Acts II–V done** (Wave C's four Act
       II stages plus stage 5's declaration widened; Wave D's two Act III
-      stages); Acts IV–VI remain
+      stages; Wave E's one Act IV and two Act V stages); Act VI remains
 - [ ] Placement skill-check to skip ahead (fixes the "painful re-unlocking"
       complaint returning vim-adventures players had)
 - [ ] Interleaved free-play rooms with real prose and code (fixes "puzzles that
@@ -5116,6 +5117,98 @@ without the fixes; the rest are controls.
 - [x] **Gate:** `pnpm typecheck` clean; `pnpm test` 2103 passed; 1232 goldens;
       `pnpm validate:stages` clean.
 
+### Wave E — Acts IV and V — **done** (2026-11-07)
+
+Three stages and two named beats, against `docs/M6-PLAN.md`'s Wave E bullet.
+One tool change: `tools/par-search.ts` could not measure a search or ex stage
+until it could type a pattern, and fixing that exposed a bug in it.
+
+- [x] **12a, Act IV — `act4-handwriting`, "Other Hands"** (`/ ? n N * #`).
+      Win: `cursor-on` the word "kept" on your own page. The gate permits only
+      the six search keys, `<CR>` and `,`, so the only typable pattern
+      characters are `,` and `n`. "kept" contains neither, so typed search
+      cannot land in it and `<CR>` only reaches column 0. Only `*`/`#` (and
+      `n`/`N` after them) reach it, which is the premise: you get to your own
+      word through someone else's. Route `?,<CR>n*`, par 5, which par-search
+      shows is optimal and needs `?` (6 keys without it). `/`, `N` and `#` are
+      declared but have equal-cost alternatives, the same declared-only
+      pattern as `F`/`T` and `dd`/`D`/`S`.
+- [x] **Stage 10, Act V — `act5-paint-mode`, "Paint Mode"** (`v V <C-v>`).
+      Win: `buffer-equals`. A `<C-v>` block deletes a column of `- ` bullets,
+      `Vj~` toggles two shouted lines, and `v` toggles a phrase that crosses a
+      line break. The operator is `~`, not visual `u`: lowercasing does
+      nothing to text that is already lowercase, so with `u` the search found
+      `VGu` (select everything, 3 keys) and `v` was never needed. Toggling
+      punishes selecting too much. With `~` and no `u` in the gate, normal mode
+      cannot lowercase except one character at a time. Route
+      `j<C-v>jjjldVj~Gbvwe~`, par 16, pressing all three keys. Every edit is
+      locally optimal, and par-search found the last edit's `Gbvwe~` (the
+      first draft spent 10 keys on it). The global search truncates at 6, so
+      it is a lower bound only. The route avoids all three divergences fact 2
+      names: no `p`, no text objects, no `$`-block put.
+- [x] **12b, Act V — `act5-rewrite`, "The Same Sentence"** (`:s`, `:g`, `:v`).
+      Win: a selective `buffer-equals`. The `you:` lines soften `always` to
+      `sometimes`, the `them:` lines keep it, and the `~~~` scribble lines go.
+      The `you:` and `them:` lines are word for word the same after their
+      prefix, so no `:%s` context pattern can tell them apart. Choosing lines
+      takes `:g`/`:v`, or `:%s///gc` answered per line. Route
+      `:g/^y/s/alway/sometime<CR>:v/ /d<CR>`, par 30. The `/c` route
+      (`:%s/alway/sometime/gc<CR>ynyny:v/ /d<CR>`, 34) also wins. The gate
+      is the ex lines' characters plus `%`, `c`, `n` and `u`. `%` is there so
+      the blunt route can be tried and answered, and `u` so it can be
+      recovered from.
+- [x] **The blunt route is measured unwinnable** (the done-line).
+      `session.test.ts` loads the shipped file:
+      `:%s/always/sometimes/g<CR>` fires `rewriting-the-sentence` and never
+      wins, before or after the scribbles go. The `/c` route and the shipped
+      solution both win. **Why par 30 is honest, by hand:** under the fixed
+      search, both local searches truncate (5 and 6), so this rests on an
+      argument. Per edit:
+      - No one-character `:g`/`:v` pattern splits `you:` from `them:`. `y`,
+        `u`, `o`, `m`, `h` and `t` each appear on both kinds of line.
+      - Two characters (`^y`, or `:v/^t/`) are the minimum.
+      - `alway` → `sometime` (13) is the shortest substitution the gate
+        allows. `.`, `*`, `\` and `&` are not permitted.
+      - Normal-mode retyping costs at least 12 keys per line, against 23 for
+        all three lines.
+      - `:v/ /d` (7) beats every `<CR>`/`gg`/`dd` walk (13).
+- [x] **Beats.** "someone else's handwriting" is `act4-handwriting`'s
+      `someone-elses-handwriting` (`cursor-on kept`, the win tick). "rewriting
+      the sentence" is `act5-rewrite`'s `rewriting-the-sentence`, on a
+      `buffer-equals` of the blunt result, not on `command-used "^:%s"` as the
+      plan said. Measured reason: a context-selective `:%s` is a correct
+      route, and a pattern on the command would call it false. The buffer
+      fires on any route that softened their lines, `:g/^/s…` included.
+      `kinder-and-untrue` is the same beat once the scribbles are gone, and is
+      one of five unnamed beats; the other four are `the-corridor`,
+      `no-longer-a-list`, `all-at-once` and `only-yours`. None is startling.
+- [x] **`tools/par-search.ts` types `/`, `?` and `:` lines whole.** It used
+      to press every permitted key one at a time in the command line, which
+      explodes on a pattern gate. Now:
+      - An ex line is one move: the solution's own lines.
+      - A pattern is one move: any substring of the solution's patterns, or,
+        on a stage that permits `/` or `?`, any 1–3 character run of the
+        buffer made of permitted keys.
+      - `StageReport.lines` reports both.
+- [x] **Fixed a par-search bug the new moves exposed:** it returned the first
+      goal it *generated*. That is only the cheapest when every move costs one
+      key. A typed word or line is several, so a 3-key `:d<CR>` beat a 2-key
+      `dd`. It now keeps the cheapest goal seen and returns it once no cheaper
+      bucket remains. `par-search.test.ts` +2, mutation-checked by reverting
+      the fix (the ex-line case fails). The bug was present for Waves C–D's
+      typed words. Re-run on the stages that type: see the HANDOFF note.
+- [x] **Played in the app** (`pnpm dev`, with progress seeded through Act III).
+      All three win at par in sequence. Every beat shows on its tick. Visual
+      modes label as `VISUAL-BLOCK 4x2`, `VISUAL-LINE` and `VISUAL`, and the
+      `/c` prompt reads `replace with sometime (y/n/a/l)?`. Hints were checked
+      at every step boundary of all three routes (`magic`), and each names the
+      route's next command.
+- [x] **Gate:** `pnpm typecheck` clean; `pnpm test` **2103 → 2123** (40 files:
+      +15 from the per-stage sweeps on three new files, +3 in
+      `session.test.ts`, +2 in `par-search.test.ts`); `pnpm validate:stages`
+      **13/13**; `pnpm test:e2e` 8/8. Goldens untouched: nothing under
+      `packages/vim-core/` or `tools/goldens/` changed.
+
 ---
 
 ## Curriculum — 14 stages in 6 acts
@@ -5139,11 +5232,12 @@ stages from a twelve-stage source, corrected here at M6 Wave C.
 
 **`docs/story-bible.md` owns each beat's premise and the voice it is written in.**
 The boxes below stay here, because which beats are authored is tracking state.
-Four are authored, at M5 Wave B, M6 Wave C and (both of Act III) M6 Wave D; the
-sixteen beats that have shipped alongside them (three in `act1-word-power`, two
-in `act2-grammar-awakens`, two in `act2-first-blood`, one in
-`act2-change-and-build`, two in `act2-inventory`, two in
-`act2-precision-objects`, three in `act3-echo`, one in `act3-automation`) are
+Six are authored, at M5 Wave B, M6 Wave C, (both of Act III) M6 Wave D and (Acts
+IV–V) M6 Wave E; the twenty-one beats that have shipped alongside them (three in
+`act1-word-power`, two in `act2-grammar-awakens`, two in `act2-first-blood`, one
+in `act2-change-and-build`, two in `act2-inventory`, two in
+`act2-precision-objects`, three in `act3-echo`, one in `act3-automation`, one in
+`act4-handwriting`, two in `act5-paint-mode`, two in `act5-rewrite`) are
 unnamed atmosphere, not these seven.
 
 - [x] **"hello, world"** (Act I, `i`) — procrastination. `act1-two-worlds`'s
@@ -5160,10 +5254,14 @@ unnamed atmosphere, not these seven.
       not fought. `act3-automation`'s `the-macro-that-isnt-yours` beat, M6
       Wave D, the restrained version: fires on the macro's first RUN, with no
       pre-seeded register.
-- [ ] **"someone else's handwriting"** (Act IV, `/`) — impostor syndrome
-- [ ] **"rewriting the sentence"** (Act V, `:s`) — resolved with the `/c` confirm
+- [x] **"someone else's handwriting"** (Act IV, `/`) — impostor syndrome.
+      `act4-handwriting`'s `someone-elses-handwriting` beat, M6 Wave E: the
+      kept word is reachable only by `*`/`#` from their copy of it.
+- [x] **"rewriting the sentence"** (Act V, `:s`) — resolved with the `/c` confirm
       flag, instance by instance; the game explicitly rejects blunt `:%s/`
-      global positivity as false
+      global positivity as false. `act5-rewrite`'s `rewriting-the-sentence`
+      beat, M6 Wave E, on the blunt result's buffer; the win is selective, so
+      the blunt route cannot win
 - [ ] **"the file, saved"** (Act VI, `:w`) — a final boss is telegraphed and
       never comes; the file stays editable after the credits
 

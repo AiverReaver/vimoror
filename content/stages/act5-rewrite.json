@@ -1,0 +1,112 @@
+{
+  "id": "act5-rewrite",
+  "act": 5,
+  "title": "The Same Sentence",
+  "buffer": [
+    "soften your own lines, keep theirs, and lose the scribbles",
+    "you: always late, again",
+    "them: always late, again",
+    "~~~~~~~~~~~~",
+    "you: always too much",
+    "~~~~~~",
+    "them: always too much",
+    "you: always the one who ruins it",
+    "~~~~~~~~~~~~~~~~~~~~"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "allowedKeys": [
+    ":",
+    "<CR>",
+    "g/^ys",
+    "alway",
+    "sometime",
+    "v",
+    "<Space>",
+    "d",
+    "%",
+    "cn",
+    "u"
+  ],
+  "teachesKeys": [
+    ":s",
+    "g",
+    "v"
+  ],
+  "par": 30,
+  "solution": ":g/^y/s/alway/sometime<CR>:v/ /d<CR>",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "soften your own lines, keep theirs, and lose the scribbles",
+        "you: sometimes late, again",
+        "them: always late, again",
+        "you: sometimes too much",
+        "them: always too much",
+        "you: sometimes the one who ruins it"
+      ]
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 90
+    }
+  ],
+  "beats": [
+    {
+      "id": "rewriting-the-sentence",
+      "text": "Every line says sometimes now, even the ones that were never yours to soften. It reads kinder, and it is not true.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "soften your own lines, keep theirs, and lose the scribbles",
+          "you: sometimes late, again",
+          "them: sometimes late, again",
+          "~~~~~~~~~~~~",
+          "you: sometimes too much",
+          "~~~~~~",
+          "them: sometimes too much",
+          "you: sometimes the one who ruins it",
+          "~~~~~~~~~~~~~~~~~~~~"
+        ]
+      }
+    },
+    {
+      "id": "kinder-and-untrue",
+      "text": "Their lines say sometimes now too. A kinder sentence nobody said is still a sentence nobody said.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "soften your own lines, keep theirs, and lose the scribbles",
+          "you: sometimes late, again",
+          "them: sometimes late, again",
+          "you: sometimes too much",
+          "them: sometimes too much",
+          "you: sometimes the one who ruins it"
+        ]
+      }
+    },
+    {
+      "id": "only-yours",
+      "text": "You changed only the lines in your own voice. Theirs still say what they said, and you can read them now.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "soften your own lines, keep theirs, and lose the scribbles",
+          "you: sometimes late, again",
+          "them: always late, again",
+          "you: sometimes too much",
+          "them: always too much",
+          "you: sometimes the one who ruins it"
+        ]
+      }
+    }
+  ]
+}

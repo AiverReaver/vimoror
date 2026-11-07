@@ -1,0 +1,91 @@
+{
+  "id": "act5-paint-mode",
+  "act": 5,
+  "title": "Paint Mode",
+  "buffer": [
+    "say it quietly, and not as a list of charges against you",
+    "- YOU LEFT IT HALF DONE",
+    "- YOU SAID YOU WOULD AND THEN",
+    "- you read it back and winced",
+    "- you meant every word of it",
+    "and somewhere in the middle of it you STOPPED",
+    "BELIEVING it was yours to finish"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "allowedKeys": [
+    "hjkl",
+    "wbe",
+    "0$",
+    "G",
+    "vV",
+    "<C-v>",
+    "d",
+    "~"
+  ],
+  "teachesKeys": [
+    "v",
+    "V",
+    "<C-v>"
+  ],
+  "par": 16,
+  "solution": "j<C-v>jjjldVj~Gbvwe~",
+  "win": [
+    {
+      "kind": "buffer-equals",
+      "lines": [
+        "say it quietly, and not as a list of charges against you",
+        "you left it half done",
+        "you said you would and then",
+        "you read it back and winced",
+        "you meant every word of it",
+        "and somewhere in the middle of it you stopped",
+        "believing it was yours to finish"
+      ]
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 80
+    }
+  ],
+  "beats": [
+    {
+      "id": "no-longer-a-list",
+      "text": "Without the dashes they stop being charges. They are only sentences, and you are the one who wrote them.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "say it quietly, and not as a list of charges against you",
+          "YOU LEFT IT HALF DONE",
+          "YOU SAID YOU WOULD AND THEN",
+          "you read it back and winced",
+          "you meant every word of it",
+          "and somewhere in the middle of it you STOPPED",
+          "BELIEVING it was yours to finish"
+        ]
+      }
+    },
+    {
+      "id": "all-at-once",
+      "text": "Seen all at once, the page is quieter than the voice that wrote it. None of it needed to be shouted.",
+      "startling": false,
+      "on": {
+        "kind": "buffer-equals",
+        "lines": [
+          "say it quietly, and not as a list of charges against you",
+          "you left it half done",
+          "you said you would and then",
+          "you read it back and winced",
+          "you meant every word of it",
+          "and somewhere in the middle of it you stopped",
+          "believing it was yours to finish"
+        ]
+      }
+    }
+  ]
+}

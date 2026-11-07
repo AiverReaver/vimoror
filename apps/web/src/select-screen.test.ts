@@ -17,7 +17,7 @@ import { byAct } from './select-screen.tsx';
 const stage = (id: string, act: number) => ({ id, act }) as unknown as Parameters<typeof byAct>[0][number];
 
 describe('byAct', () => {
-  it('groups the shipped campaign as three act-1 stages, five act-2, then two act-3', () => {
+  it('groups the shipped campaign as three act-1 stages, five act-2, two act-3, one act-4, then two act-5', () => {
     expect(byAct(stages).map((g) => [g.act, g.stages.map((s) => s.id)])).toEqual([
       [1, ['act1-two-worlds', 'act1-four-directions', 'act1-word-power']],
       [
@@ -31,6 +31,8 @@ describe('byAct', () => {
         ],
       ],
       [3, ['act3-echo', 'act3-automation']],
+      [4, ['act4-handwriting']],
+      [5, ['act5-paint-mode', 'act5-rewrite']],
     ]);
   });
 

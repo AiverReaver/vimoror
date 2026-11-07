@@ -522,6 +522,25 @@ new cases added.
    for `:%s` names it as false, in the voice rules' terms, without naming a
    key. **Done when:** rows covered, the blunt route is measured unwinnable,
    and both untitled stages have titles.
+   **Done 2026-11-07.** 12a is `act4-handwriting` "Other Hands", 10 is
+   `act5-paint-mode`, 12b is `act5-rewrite` "The Same Sentence".
+   `docs/CHECKLIST.md`'s Wave E block has the measurements. Four deviations:
+   - **`rewriting-the-sentence` fires on the blunt result's BUFFER, not on a
+     `command-used "^:%s"` pattern.** A context-selective `:%s` is a correct
+     route, and `:g/^/s…` is as blunt as `:%s`. Only the buffer tells them
+     apart.
+   - **Paint Mode toggles with `~`, not visual `u`.** Lowercasing does nothing
+     to lowercase text, so `VGu` beat every `v` route. Toggling punishes
+     selecting too much.
+   - **`tools/par-search.ts` types `/`, `?` and `:` lines as single moves**,
+     and a bug that change exposed is fixed: it returned the first goal
+     GENERATED, which a multi-key move can make more expensive than a
+     one-key route found later.
+   - **12b's par rests on a hand argument.** With the fix in place its local
+     searches truncate (lower bounds 5 and 6), and the CHECKLIST block writes
+     the argument out.
+   Gate: 2103 → 2123 tests, `validate:stages` 13/13, E2E 8/8, goldens
+   unchanged.
 6. **Wave F — Act VI and the ending.** Stage 13 and "the file, saved": win on
    `:w`, `ZZ` ends the game, `ZQ` leaves without saving, which is Act VI's "real
    Vim choice". Then the end screen, and the buffer still editable after it.

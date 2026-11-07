@@ -9,6 +9,9 @@
     "act2-inventory",
     "act2-precision-objects",
     "act3-echo",
-    "act3-automation"
+    "act3-automation",
+    "act4-handwriting",
+    "act5-paint-mode",
+    "act5-rewrite"
   ]
 }

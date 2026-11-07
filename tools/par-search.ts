@@ -78,6 +78,8 @@ export type EditReport = {
 
 export type StageReport = {
   readonly words: readonly string[];
+  /** What the search may type after `/`/`?` and after `:` (see `typedLines`). */
+  readonly lines: { readonly search: readonly string[]; readonly ex: readonly string[] };
   readonly global: SearchResult;
   readonly locked: readonly { readonly key: KeyToken; readonly result: SearchResult }[];
   readonly edits: readonly EditReport[];
@@ -105,6 +107,13 @@ const atRest = (s: EditorState): boolean =>
   s.pending.keyBuffer.length === 0 && s.pending.awaiting === undefined && s.insert === undefined && s.visualStart === undefined;
 
 const typing = (s: EditorState): boolean => s.insert !== undefined;
+
+/** Typing a `/`/`?` pattern or a `:` line — searched as whole lines, never key by key. */
+const entering = (s: EditorState): 'search' | 'command-line' | undefined =>
+  s.pending.awaiting === 'search' || s.pending.awaiting === 'command-line' ? s.pending.awaiting : undefined;
+
+/** What the search may type after `/`/`?` and after `:`, each line ending in its `<CR>`. */
+type Lines = { readonly search: readonly (readonly KeyToken[])[]; readonly ex: readonly (readonly KeyToken[])[] };
 
 /** The undo tree as `u`/`<C-r>` see it: every ancestor, each with the redo chain below it. Ids are dropped. */
 function undoView(u: EditorState['undoState']): unknown[] {
@@ -152,6 +161,43 @@ function typedWords(stage: Stage): string[] {
   return [...words];
 }
 
+/**
+ * The lines the search may type on the command line. `:` gets the solution's
+ * own lines only. A search pattern also gets every substring of the
+ * solution's patterns and, on a gated stage, every 1–3 character run of the
+ * buffer made only of permitted keys — so `/xx` is found where the solution
+ * typed `/xxxx`, and a short pattern the solution never used is still tried.
+ * Longer patterns the solution never typed stay invisible.
+ */
+function typedLines(stage: Stage): { readonly search: string[]; readonly ex: string[] } {
+  const search = new Set<string>();
+  const ex = new Set<string>();
+  let s = new VimEngine([...stage.buffer], stage.cursor, stage.options).state;
+  let run = '';
+  for (const key of tokenize(stage.solution)) {
+    const where = entering(s);
+    if (where !== undefined && key === '<CR>') {
+      if (where === 'command-line') ex.add(run);
+      else for (let i = 0; i < run.length; i++) for (let j = i + 1; j <= run.length; j++) search.add(run.slice(i, j));
+      run = '';
+    } else if (where !== undefined && key !== '<Esc>') run += key;
+    else run = '';
+    s = step(s, key).state;
+  }
+  const allowed = stageKeyPolicy(stage)?.allowed;
+  if (allowed !== undefined && (allowed.has('/') || allowed.has('?'))) {
+    for (const line of stage.buffer) {
+      for (let i = 0; i < line.length; i++) {
+        for (let j = i + 1; j <= Math.min(line.length, i + 3); j++) {
+          const sub = line.slice(i, j);
+          if ([...sub].every((ch) => allowed.has(ch) && ch !== ' ')) search.add(sub);
+        }
+      }
+    }
+  }
+  return { search: [...search], ex: [...ex] };
+}
+
 function spawn(stage: Stage): EditorState {
   return { ...new VimEngine([...stage.buffer], stage.cursor, stage.options).state, keyPolicy: stageKeyPolicy(stage) };
 }
@@ -174,6 +220,7 @@ function search(
   start: EditorState,
   keys: readonly KeyToken[],
   words: readonly (readonly KeyToken[])[],
+  lines: Lines,
   goal: (n: Node, s: EditorState) => boolean,
   costCap: number,
   max: number,
@@ -191,7 +238,12 @@ function search(
   push({ s: start, cost: 0, parent: undefined, move: [], cmd: [], failed: false, resolved: true }, start);
 
   let expanded = 0;
+  // A move can be several keys (a typed word, a whole `/` or `:` line), so the
+  // first goal GENERATED is not necessarily the cheapest: keep the best seen
+  // and return it only once no cheaper bucket is left to expand.
+  let found: { cost: number; route: string } | undefined;
   for (let c = 0; c <= costCap && c < buckets.length; c++) {
+    if (found !== undefined && found.cost <= c) return { kind: 'found', ...found };
     const bucket = buckets[c];
     buckets[c] = undefined;
     for (const n of bucket ?? []) {
@@ -201,7 +253,13 @@ function search(
       done.add(k);
       if (++expanded > max || best.size > MAP_LIMIT) return { kind: 'truncated', at: c };
 
-      const moves = typing(s) ? [['<Esc>'], ...words] : keys.map((key) => [key]);
+      const where = entering(s);
+      const moves =
+        where !== undefined
+          ? [['<Esc>'], ...(where === 'search' ? lines.search : lines.ex)]
+          : typing(s)
+            ? [['<Esc>'], ...words]
+            : keys.map((key) => [key]);
       for (const move of moves) {
         let next = s;
         let failed = n.failed;
@@ -218,14 +276,17 @@ function search(
           if (atRest(next)) resolved = true;
         }
         const child: Node = { s: next, cost: n.cost + move.length, parent: n, move, cmd, failed, resolved };
-        if (goal(child, next)) return { kind: 'found', cost: child.cost, route: routeOf(child) };
+        if (goal(child, next)) {
+          if (found === undefined || child.cost < found.cost) found = { cost: child.cost, route: routeOf(child) };
+          continue;
+        }
         if (child.cost > costCap) continue;
         push(resolved ? { ...child, cmd: [], failed: false } : child, next);
       }
       n.s = undefined; // children carry their own state; the route survives through parent/move
     }
   }
-  return { kind: 'none' };
+  return found !== undefined ? { kind: 'found', ...found } : { kind: 'none' };
 }
 
 export function searchStage(stage: Stage, max = 300_000): StageReport {
@@ -233,13 +294,17 @@ export function searchStage(stage: Stage, max = 300_000): StageReport {
   const alphabet = policy?.allowed === undefined ? [...tokenize(UNGATED_ALPHABET)] : [...policy.allowed];
   const words = typedWords(stage);
   const wordTokens = words.map((w) => [...tokenize(w)]);
+  const lines = typedLines(stage);
+  // One character per token: a pattern's `<` is text here, never key notation.
+  const asLine = (t: string): KeyToken[] => [...t, '<CR>'];
+  const lineTokens: Lines = { search: lines.search.map(asLine), ex: lines.ex.map(asLine) };
   const cap = Math.max(stage.par, tokenize(stage.solution).length);
   const win = (n: Node, s: EditorState): boolean => n.resolved && winsOnTick(stage, n, s);
 
-  const global = search(spawn(stage), alphabet, wordTokens, win, cap, max);
+  const global = search(spawn(stage), alphabet, wordTokens, lineTokens, win, cap, max);
   const locked = [...expandKeySpecs(stage.teachesKeys)]
     .filter((key) => key !== '<Esc>')
-    .map((key) => ({ key, result: search(spawn(stage), alphabet.filter((k) => k !== key), wordTokens, win, cap, max) }));
+    .map((key) => ({ key, result: search(spawn(stage), alphabet.filter((k) => k !== key), wordTokens, lineTokens, win, cap, max) }));
 
   const edits: EditReport[] = [];
   let s = spawn(stage);
@@ -264,10 +329,10 @@ export function searchStage(stage: Stage, max = 300_000): StageReport {
       const e = entry;
       const sameEntry = (_n: Node, x: EditorState): boolean =>
         typing(x) && x.mode === e.mode && x.cursor.line === e.line && x.cursor.col === e.col && JSON.stringify(x.lines) === e.lines;
-      best = search(segStart, alphabet, wordTokens, sameEntry, e.cost, max);
+      best = search(segStart, alphabet, wordTokens, lineTokens, sameEntry, e.cost, max);
     } else {
       const sameBuffer = (n: Node, x: EditorState): boolean => n.resolved && JSON.stringify(x.lines) === after;
-      best = search(segStart, alphabet, wordTokens, sameBuffer, segKeys.length, max);
+      best = search(segStart, alphabet, wordTokens, lineTokens, sameBuffer, segKeys.length, max);
     }
     edits.push({ keys: render(segKeys), cost: segKeys.length, ...(entry ? { leadIn: entry.cost } : {}), best });
     segStart = s;
@@ -275,7 +340,7 @@ export function searchStage(stage: Stage, max = 300_000): StageReport {
     entry = undefined;
   }
 
-  return { words, global, locked, edits, trailing: render(segKeys) };
+  return { words, lines, global, locked, edits, trailing: render(segKeys) };
 }
 
 function describe(r: SearchResult): string {
@@ -298,7 +363,9 @@ function main(): void {
 
   console.log(`${stage.id}: par ${stage.par}, solution ${JSON.stringify(stage.solution)} (${tokenize(stage.solution).length} keys)`);
   console.log(`  typed words the search may use: ${JSON.stringify(report.words)}`);
-  console.log('  approximations: typing is whole solution words only; threats never move');
+  console.log(`  ex lines the search may type: ${JSON.stringify(report.lines.ex)}`);
+  console.log(`  search patterns the search may type: ${report.lines.search.length}`);
+  console.log('  approximations: typing is whole solution words only; patterns are solution substrings and 1-3 char buffer runs; threats never move');
   if ([...expandKeySpecs(stage.allowedKeys ?? ['-'])].some((k) => k === '-' || k === '+')) {
     console.log('  WARNING: the stage permits - or + (g-/g+), so the undo part of the dedupe key is approximate');
   }

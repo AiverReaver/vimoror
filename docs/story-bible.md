@@ -81,13 +81,15 @@ stages and the rejection lines already do.
 
 Plan B numbered its beats off its own curriculum and only beat 1 aligned, so
 beats are keyed to an act and a skill here and `docs/curriculum.md` owns the
-stage table. Seven named beats; **four are authored** — "hello, world" at M5
-Wave B, "the word that isn't wrong" at M6 Wave C, and "the undo boss" and "the
-macro that isn't yours" at M6 Wave D. The sixteen that have shipped alongside
-them (three in `act1-word-power`, two in `act2-grammar-awakens`, two in
-`act2-first-blood`, one in `act2-change-and-build`, two in `act2-inventory`,
+stage table. Seven named beats; **six are authored** — "hello, world" at M5
+Wave B, "the word that isn't wrong" at M6 Wave C, "the undo boss" and "the
+macro that isn't yours" at M6 Wave D, and "someone else's handwriting" and
+"rewriting the sentence" at M6 Wave E. The twenty-one that have shipped
+alongside them (three in `act1-word-power`, two in `act2-grammar-awakens`, two
+in `act2-first-blood`, one in `act2-change-and-build`, two in `act2-inventory`,
 two in `act2-precision-objects`, three in `act3-echo`, one in
-`act3-automation`) are unnamed atmosphere, not these.
+`act3-automation`, one in `act4-handwriting`, two in `act5-paint-mode`, two in
+`act5-rewrite`) are unnamed atmosphere, not these.
 
 | Beat | Act, skill | Theme | Premise |
 |---|---|---|---|
@@ -95,8 +97,8 @@ two in `act2-precision-objects`, three in `act3-echo`, one in
 | **"the word that isn't wrong"** ✅ | II, `c` | perfectionism | the exit is only reachable by leaving several "wrong" words untouched; the level is *unsolvable* if you try to perfect everything |
 | **"the undo boss"** ✅ | III, `u`/`C-r` | rumination | every `u` shows a glimpse of the version where the bad thing didn't happen, then snaps back. You win by pressing `C-r` deliberately — choosing acceptance. The boss shrinks into a companion |
 | **"the macro that isn't yours"** ✅ | III, `q`/`@` | habits | a macro you recorded earlier runs loose, "helpfully" repeating a harmful edit. You fix it by reading the register and re-recording over it: habits are edited, not fought |
-| **"someone else's handwriting"** | IV, `/` | impostor syndrome | you hunt for evidence of your inadequacy in others' pristine buffers and find they share your flaws. The exit unlocks when you search your *own* buffer and find something worth keeping |
-| **"rewriting the sentence"** | V, `:s` | the self-narrative | substitutions revert the instant you look away — until you realise *you* are reverting them. Resolved with the `/c` confirm flag, instance by instance; blunt `:%s/` global positivity is explicitly rejected as false |
+| **"someone else's handwriting"** ✅ | IV, `/` | impostor syndrome | you hunt for evidence of your inadequacy in others' pristine buffers and find they share your flaws. The exit unlocks when you search your *own* buffer and find something worth keeping |
+| **"rewriting the sentence"** ✅ | V, `:s` | the self-narrative | substitutions revert the instant you look away — until you realise *you* are reverting them. Resolved with the `/c` confirm flag, instance by instance; blunt `:%s/` global positivity is explicitly rejected as false |
 | **"the file, saved"** | VI, `:w` | acceptance | a final boss is telegraphed and never comes; the only tension is your own hesitation to let the file be what it is. The file stays editable after the credits |
 
 **What "hello, world" became, and what it had to give up.** Authored on
@@ -176,6 +178,35 @@ watches it run four more times unattended — "you already taught it what to do"
 is true of the player's own hands, not of an inherited habit. What shipped:
 *"It does not ask you again. You already taught it what to do, and now it just
 does it."*
+
+**What "someone else's handwriting" became, and what it had to give up.**
+Authored on `act4-handwriting` as the beat id `someone-elses-handwriting`,
+`startling: false`, triggered by `cursor-on` the goal: the word "kept" on the
+last line, the only line that says "your page". The premise is carried by the
+gate rather than the prose. The only characters a pattern can contain are `,`
+and `n`, and "kept" has neither, so you cannot search your way into your own
+word directly. You reach it by landing on their copy of it and letting `*`
+carry you to yours. The hunt through their pages is the unnamed `the-corridor`
+beat on the first `n`. What could not be authored is "pristine buffers" as
+separate files: there is one buffer (`docs/M6-PLAN.md` fact 3), so their pages
+are lines. What shipped: *"You came to their pages for proof that only you
+crossed things out. What you found worth keeping was in your own hand."*
+
+**What "rewriting the sentence" became, and what it had to give up.** Authored
+on `act5-rewrite` as the beat id `rewriting-the-sentence`, `startling: false`,
+triggered by `buffer-equals` the blunt result: every `always` softened,
+theirs included. It is a buffer, not `command-used "^:%s"`, because a
+context-selective `:%s` is a correct route and must not be called false, while
+`:g/^/s…` is as blunt as `:%s` and must be. `kinder-and-untrue` is the same
+judgment once the scribbles are gone. The win does the rejecting: the `them:`
+lines sit unchanged inside the target, so the blunt buffer can never win
+(`session.test.ts`). The premise's "substitutions revert the instant you look
+away" is not authored, since that is the director (M7). "Instance by instance"
+is a real route (`:%s///gc` answered `ynyny`), but one of two, beside
+`:g/^y/`: a `:s…c` session resolves as one command, so no condition can ask
+for the answers one by one (`docs/M6-PLAN.md` fact 4). What shipped: *"Every
+line says sometimes now, even the ones that were never yours to soften. It
+reads kinder, and it is not true."*
 
 Act meanings, for the register a stage should be written in: **I** learning to
 move at all, something moves only when you do · **II** what you delete leaves a

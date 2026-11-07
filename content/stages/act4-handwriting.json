@@ -1,0 +1,79 @@
+{
+  "id": "act4-handwriting",
+  "act": 4,
+  "title": "Other Hands",
+  "buffer": [
+    "their page: clean margins, a steady hand, nothing out of place",
+    "their page: one line struck through, then another, then more",
+    "their page: struck through twice, and under it, kept",
+    "their page: they doubted every line you envied them for",
+    "your page: struck so often you stopped reading what was left",
+    "your page: and under all of it, one line you kept"
+  ],
+  "cursor": {
+    "line": 0,
+    "col": 0
+  },
+  "entities": [
+    {
+      "id": "kept",
+      "kind": "goal",
+      "at": {
+        "line": 5,
+        "col": 45
+      },
+      "to": {
+        "line": 5,
+        "col": 48
+      },
+      "glyph": "X",
+      "label": "the line you kept"
+    }
+  ],
+  "allowedKeys": [
+    "/?",
+    "nN",
+    "*#",
+    "<CR>",
+    ","
+  ],
+  "teachesKeys": [
+    "/?",
+    "nN",
+    "*#"
+  ],
+  "par": 5,
+  "solution": "?,<CR>n*",
+  "win": [
+    {
+      "kind": "cursor-on",
+      "entity": "kept"
+    }
+  ],
+  "lose": [
+    {
+      "kind": "keystrokes-over",
+      "max": 40
+    }
+  ],
+  "beats": [
+    {
+      "id": "the-corridor",
+      "text": "Every page has a line struck through somewhere. You keep turning them anyway, as if the next one will be clean.",
+      "startling": false,
+      "on": {
+        "kind": "command-used",
+        "pattern": "^n$"
+      }
+    },
+    {
+      "id": "someone-elses-handwriting",
+      "text": "You came to their pages for proof that only you crossed things out. What you found worth keeping was in your own hand.",
+      "startling": false,
+      "on": {
+        "kind": "cursor-on",
+        "entity": "kept"
+      }
+    }
+  ]
+}
